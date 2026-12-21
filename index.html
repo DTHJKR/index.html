@@ -15,7 +15,7 @@ canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:m
 #stick{position:absolute;width:52px;height:52px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#a78a69;border:3px solid #e4c49a;box-shadow:0 3px 8px #000;pointer-events:none}
 #actions{display:flex;flex-direction:column;gap:7px;pointer-events:auto}
 button{font-family:monospace;font-weight:bold;color:white;border:2px solid #967b5d;border-radius:7px;background:#292638;touch-action:manipulation;padding:9px}
-#shoot{width:94px;height:62px;background:#782f32;font-size:14px}#reload{width:94px;height:42px;font-size:11px}#switch{width:94px;height:42px;background:#34465a;font-size:11px}#voice{position:fixed;top:10px;right:10px;z-index:12;background:#252638eF;border-color:#8e9ab0;font-size:11px}#voiceStatus{position:fixed;top:52px;right:10px;z-index:12;color:#e9c18b;text-shadow:1px 1px #000;font-size:10px;max-width:145px;text-align:right;pointer-events:none}
+#shoot{width:94px;height:62px;background:#782f32;font-size:14px}#reload{width:94px;height:42px;font-size:11px}#switch{width:94px;height:42px;background:#34465a;font-size:11px}
 #message{display:none;position:fixed;top:40%;left:10%;width:80%;padding:18px;background:#151321ee;border:2px solid #bd925c;text-align:center;z-index:20}
 @media (max-width:600px){#help{top:105px;font-size:9px}#joystick{width:112px;height:112px}#stick{width:48px;height:48px}#controls{padding:9px}}
 </style>
@@ -23,7 +23,6 @@ button{font-family:monospace;font-weight:bold;color:white;border:2px solid #967b
 <body>
 <div id="hud"><b>HIGH STREET 1.0</b><br>ZOMBIE NIGHT<br><span id="health">SANTÉ : 100</span><br><span id="ammo">FUSIL : 5 / 5</span><br><span id="targets">ZOMBIES : 5</span><br><span id="weaponName">ARME : FUSIL À POMPE</span></div>
 <div id="help">ZQSD : DÉPLACEMENT<br>SOURIS / GLISSER : REGARDER<br>ESPACE : TIRER · R : RECHARGER<br>1 / 2 : CHANGER D'ARME</div>
-<button id="voice">🎙 PARLER À CHATGPT</button><div id="voiceStatus">Voix non connectée</div>
 <div id="controls"><div id="joystick"><div id="stick"></div></div><div id="actions"><button id="shoot">TIRER</button><button id="switch">CHANGER 1/2</button><button id="reload">RECHARGER</button></div></div>
 <div id="message"><h2 id="msgtitle">HIGH STREET</h2><p id="msgtext"></p><button onclick="closeMessage()">FERMER</button></div>
 <script type="module">
@@ -46,16 +45,84 @@ building(-16,-35,15,10,brick);building(16,-40,19,10,dark);building(-20,-75,22,12
 for(let z=-8;z>-100;z-=19){box(.12,5,.12,metal,12,2.5,z);box(.8,.15,.4,mat(0xffbd70,0x80501c),12,5,z);const l=new THREE.PointLight(0xffad69,22,20);l.position.set(12,4.5,z);scene.add(l)}
 const barricade=new THREE.Group();scene.add(barricade);box(12,1.05,.5,concrete,0,.52,8.8,barricade);box(12,.13,.65,metal,0,1.08,8.8,barricade);box(12,.13,.65,metal,0,.08,8.8,barricade);for(const x of [-5.7,-2.8,0,2.8,5.7])box(.18,1.4,.7,metal,x,.55,8.8,barricade);for(const x of [-4,-2,0,2,4])box(1.8,.32,.7,mat(0x726b4a),x,1.3,8.8,barricade);
 
-// ---------- Audio : musique alternée et effets ----------
-const audioFiles={jazz:'audio/jazz-loop.mp3',sax:'audio/saxophone.mp3',shotgun:'audio/shotgun.mp3',arrow1:'audio/arrow-1.mp3',arrow2:'audio/arrow-2.mp3',impact1:'audio/impact-1.mp3',impact2:'audio/impact-2.mp3',organic:'audio/organic-impact.mp3',western1:'audio/western-1.mp3',western2:'audio/western-2.mp3'};
-const sounds={};let musicStarted=false,musicCurrent='jazz',musicTimer=null;
-function makeAudio(key,loop=false,volume=1){const a=new Audio(audioFiles[key]);a.preload='auto';a.loop=loop;a.volume=volume;sounds[key]=a;return a}
-for(const k of Object.keys(audioFiles))makeAudio(k,k==='jazz'||k==='sax',1);
-function playSound(key,volume=1){const base=sounds[key];if(!base)return;const a=base.cloneNode();a.volume=volume;a.play().catch(()=>{});return a}
-function fadeTo(key){const next=sounds[key];if(!next)return;next.currentTime=0;next.volume=0;next.play().catch(()=>{});const old=sounds[musicCurrent];const start=performance.now(),duration=2200;function fade(now){const t=Math.min(1,(now-start)/duration);next.volume=.15*t;if(old)old.volume=.15*(1-t);if(t<1)requestAnimationFrame(fade);else if(old&&old!==next){old.pause();old.currentTime=0}musicCurrent=key}requestAnimationFrame(fade)}
-function startMusic(){if(musicStarted)return;musicStarted=true;fadeTo('jazz');musicTimer=setInterval(()=>fadeTo(musicCurrent==='jazz'?'sax':'jazz'),90000)}
-function stopMusic(){clearInterval(musicTimer);for(const k of ['jazz','sax']){sounds[k].pause();sounds[k].currentTime=0}musicStarted=false}
-addEventListener('pointerdown',startMusic,{once:true});addEventListener('keydown',startMusic,{once:true});
+// ---------- Audio : musiques alternées et effets ----------
+const audioFiles={
+  jazz:"Jazz_loop_#4-1797836032269.mp3",
+  sax:"Smooth,_smoky_saxoph_#1-1797836099117.mp3",
+  shotgun:"Close-mic_shotgun_bl_#3-1797835666119.mp3",
+  arrow1:"Arrow_song,_sharp_wh_#2-1797835844649.mp3",
+  arrow2:"Arrow_song,_sharp_wh_#4-1797835844652.mp3",
+  impact1:"Billet_impact_body_#1-1797835899550.mp3",
+  impact2:"Billet_impact_body_#2-1797835899554.mp3",
+  organic:"Organic_squelching_a_#3-1797835955599.mp3",
+  western1:"Dry,_whistling_weste_#1-1797835994142.mp3",
+  western2:"Dry,_whistling_weste_#3-1797835994146.mp3"
+};
+
+const sounds={};
+for(const [key,file] of Object.entries(audioFiles)){
+  // encodeURIComponent protège notamment les caractères # et les espaces des noms.
+  sounds[key]=new Audio(encodeURIComponent(file));
+  sounds[key].preload="auto";
+}
+
+let musicStarted=false;
+let musicCurrent="jazz";
+let musicTimer=null;
+let musicFadeToken=0;
+
+function playSound(key,volume=0.8){
+  const original=sounds[key];
+  if(!original)return;
+  const sound=original.cloneNode();
+  sound.volume=volume;
+  sound.currentTime=0;
+  sound.play().catch(err=>console.warn("Son non lu :",key,err));
+  return sound;
+}
+
+function fadeMusicTo(key){
+  const next=sounds[key];
+  if(!next)return;
+  const token=++musicFadeToken;
+  const old=sounds[musicCurrent];
+  next.pause();
+  next.currentTime=0;
+  next.volume=0;
+  next.play().catch(err=>console.warn("Musique non lue :",key,err));
+  const start=performance.now();
+  const duration=2500;
+
+  function fade(now){
+    if(token!==musicFadeToken)return;
+    const t=Math.min(1,(now-start)/duration);
+    next.volume=0.13*t;
+    if(old && old!==next)old.volume=0.13*(1-t);
+    if(t<1){
+      requestAnimationFrame(fade);
+    }else{
+      if(old && old!==next){
+        old.pause();
+        old.currentTime=0;
+      }
+      musicCurrent=key;
+    }
+  }
+  requestAnimationFrame(fade);
+}
+
+function startMusic(){
+  if(musicStarted)return;
+  musicStarted=true;
+  fadeMusicTo("jazz");
+  musicTimer=setInterval(()=>{
+    fadeMusicTo(musicCurrent==="jazz"?"sax":"jazz");
+  },90000);
+}
+
+// Les navigateurs autorisent l'audio après la première interaction de l'utilisateur.
+addEventListener("pointerdown",startMusic,{once:true});
+addEventListener("keydown",startMusic,{once:true});
 
 // ---------- Joueur ----------
 const player={x:0,z:10,angle:0,pitch:0,health:100,speed:4};camera.position.set(0,1.7,10);
@@ -99,10 +166,7 @@ document.getElementById('shoot').addEventListener('click',e=>{e.preventDefault()
 const joyEl=document.getElementById('joystick'),stick=document.getElementById('stick'),joy={x:0,y:0};let joyId=null;function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy),max=42;if(d>max){dx=dx/d*max;dy=dy/d*max}joy.x=dx/max;joy.y=dy/max;stick.style.left=`calc(50% + ${dx}px)`;stick.style.top=`calc(50% + ${dy}px)`}function joyReset(){joy.x=joy.y=0;joyId=null;stick.style.left='50%';stick.style.top='50%'}joyEl.addEventListener('pointerdown',e=>{e.preventDefault();startMusic();joyId=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});joyEl.addEventListener('pointerup',e=>{if(e.pointerId===joyId)joyReset()});joyEl.addEventListener('pointercancel',joyReset);
 let dragging=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(!dragging)return;player.angle-=(e.clientX-lastX)*.004;player.pitch=THREE.MathUtils.clamp(player.pitch-(e.clientY-lastY)*.004,-1.1,1.1);lastX=e.clientX;lastY=e.clientY});let touchX=null,touchY=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){touchX=e.touches[0].clientX;touchY=e.touches[0].clientY}},{passive:true});renderer.domElement.addEventListener('touchmove',e=>{if(touchX===null)return;const x=e.touches[0].clientX,y=e.touches[0].clientY;player.angle-=(x-touchX)*.004;player.pitch=THREE.MathUtils.clamp(player.pitch-(y-touchY)*.004,-1.1,1.1);touchX=x;touchY=y},{passive:true});renderer.domElement.addEventListener('touchend',()=>{touchX=touchY=null});
 
-// ---------- Voix ChatGPT via serveur privé ----------
-let voicePC=null,voiceMic=null,voiceDC=null;const voiceBtn=document.getElementById('voice'),voiceStatus=document.getElementById('voiceStatus');
-async function startVoice(){voiceBtn.disabled=true;voiceStatus.textContent='Connexion vocale…';try{voiceMic=await navigator.mediaDevices.getUserMedia({audio:true});voicePC=new RTCPeerConnection();const remoteAudio=new Audio();remoteAudio.autoplay=true;voicePC.ontrack=e=>{remoteAudio.srcObject=e.streams[0];remoteAudio.play().catch(()=>{})};voiceMic.getTracks().forEach(t=>voicePC.addTrack(t,voiceMic));voiceDC=voicePC.createDataChannel('oai-events');voiceDC.onopen=()=>voiceStatus.textContent='ChatGPT connecté — parle';voiceDC.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='error')voiceStatus.textContent='Erreur vocale';if(d.type==='session.closed')stopVoice()}catch{}};const offer=await voicePC.createOffer();await voicePC.setLocalDescription(offer);await new Promise(resolve=>{if(voicePC.iceGatheringState==='complete')resolve();else{const f=()=>{if(voicePC.iceGatheringState==='complete'){voicePC.removeEventListener('icegatheringstatechange',f);resolve()}};voicePC.addEventListener('icegatheringstatechange',f)}});const r=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/sdp'},body:voicePC.localDescription.sdp});if(!r.ok)throw new Error('Serveur vocal '+r.status);const sdp=await r.text();await voicePC.setRemoteDescription({type:'answer',sdp});voiceStatus.textContent='Connexion ChatGPT…';voiceBtn.textContent='■ COUPER LA VOIX';voiceBtn.disabled=false;voiceBtn.onclick=stopVoice}catch(err){console.error(err);voiceStatus.textContent='Voix indisponible : '+err.message;stopVoice()}}
-function stopVoice(){voiceMic?.getTracks().forEach(t=>t.stop());voicePC?.close();voiceMic=null;voicePC=null;voiceDC=null;voiceBtn.textContent='🎙 PARLER À CHATGPT';voiceBtn.disabled=false;voiceBtn.onclick=startVoice;voiceStatus.textContent='Voix déconnectée'}voiceBtn.addEventListener('click',startVoice);
+// ---------- Audio vocal ChatGPT retiré : le jeu reste autonome ----------
 
 // ---------- Boucle ----------
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);let forward=-joy.y,strafe=joy.x;if(keys.z||keys.w||keys.arrowup)forward=1;if(keys.s||keys.arrowdown)forward=-1;if(keys.q||keys.a)strafe=-1;if(keys.d)strafe=1;let turn=0;if(keys.arrowleft)turn=1;if(keys.arrowright)turn=-1;player.angle+=turn*2*dt;const fx=Math.sin(player.angle),fz=-Math.cos(player.angle),rx=Math.cos(player.angle),rz=Math.sin(player.angle);player.x+=(fx*forward+rx*strafe)*player.speed*dt;player.z+=(fz*forward+rz*strafe)*player.speed*dt;player.x=THREE.MathUtils.clamp(player.x,-5.5,5.5);player.z=THREE.MathUtils.clamp(player.z,9.5,14);camera.position.set(player.x,1.7,player.z);camera.rotation.order='YXZ';camera.rotation.y=player.angle;camera.rotation.x=player.pitch;updateEnemies(dt);updateProjectiles(dt);updateDetached(dt);updateWeapon(dt);renderer.render(scene,camera)}
@@ -110,4 +174,5 @@ function closeMessage(){document.getElementById('message').style.display='none'}
 </script>
 </body>
 </html>
+
 
