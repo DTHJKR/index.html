@@ -315,118 +315,233 @@ const player={
 
 // FIRST PERSON CONTROLS
 
-const keys={};
-const pressed={};
 
-addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
+// FIRST PERSON CONTROLS
 
- if(e.key==="e"||e.key==="E")interact();
+const keys = {};
+const pressed = {};
+
+let cameraYaw = 0;
+let cameraPitch = 0;
+
+const mouseSensitivity = 0.003;
+const moveSpeed = 4;
+
+addEventListener("keydown", e => {
+ keys[e.key.toLowerCase()] = true;
+
+ if (e.key.toLowerCase() === "e") interact();
 });
 
-addEventListener("keyup",e=>{
- keys[e.key.toLowerCase()]=false;
+addEventListener("keyup", e => {
+ keys[e.key.toLowerCase()] = false;
 });
 
 // MOBILE BUTTONS
 
-function bind(id,key){
- const b=document.getElementById(id);
+function bind(id, key) {
+ const b = document.getElementById(id);
 
- b.addEventListener("pointerdown",e=>{
+ b.addEventListener("pointerdown", e => {
   e.preventDefault();
-  pressed[key]=true;
+  pressed[key] = true;
  });
 
- ["pointerup","pointercancel","pointerleave"].forEach(ev=>{
-  b.addEventListener(ev,()=>{
-   pressed[key]=false;
+ ["pointerup", "pointercancel", "pointerleave"].forEach(ev => {
+  b.addEventListener(ev, () => {
+   pressed[key] = false;
   });
  });
 }
 
-bind("forward","forward");
-bind("back","back");
-bind("left","left");
-bind("right","right");
+bind("forward", "forward");
+bind("back", "back");
+bind("left", "left");
+bind("right", "right");
 
-// MOUSE LOOK
+// CAMERA DIRECTION VECTOR
 
-let dragging=false;
-let lastX=0;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
 
-renderer.domElement.addEventListener("pointerdown",e=>{
- dragging=true;
- lastX=e.clientX;
+renderer.domElement.addEventListener("pointerdown", e => {
+ dragging = true;
+ lastX = e.clientX;
+ lastY = e.clientY;
 });
 
-addEventListener("pointerup",()=>{
- dragging=false;
+addEventListener("pointerup", () => {
+ dragging = false;
 });
 
-addEventListener("pointermove",e=>{
- if(!dragging)return;
+addEventListener("pointermove", e => {
+ if (!dragging) return;
 
- const delta=e.clientX-lastX;
- player.angle-=delta*.005;
- lastX=e.clientX;
+ const deltaX = e.clientX - lastX;
+ const deltaY = e.clientY - lastY;
+
+ cameraYaw -= deltaX * mouseSensitivity;
+ cameraPitch -= deltaY * mouseSensitivity;
+
+ cameraPitch = THREE.MathUtils.clamp(
+  cameraPitch,
+  -Math.PI / 2.2,
+  Math.PI / 2.2
+ );
+
+ lastX = e.clientX;
+ lastY = e.clientY;
 });
 
-// TOUCH LOOK
+// TOUCH CAMERA
 
-let touchX=null;
+let touchX = null;
+let touchY = null;
 
-renderer.domElement.addEventListener("touchstart",e=>{
- if(e.touches.length){
-  touchX=e.touches[0].clientX;
- }
-},{passive:true});
+renderer.domElement.addEventListener("touchstart", e => {
+ if (!e.touches.length) return;
 
-renderer.domElement.addEventListener("touchmove",e=>{
- if(touchX===null)return;
+ touchX = e.touches[0].clientX;
+ touchY = e.touches[0].clientY;
+}, { passive: true });
 
- const x=e.touches[0].clientX;
- player.angle-=(x-touchX)*.005;
- touchX=x;
-},{passive:true});
+renderer.domElement.addEventListener("touchmove", e => {
+ if (touchX === null) return;
 
-renderer.domElement.addEventListener("touchend",()=>{
- touchX=null;
+ const x = e.touches[0].clientX;
+ const y = e.touches[0].clientY;
+
+ cameraYaw -= (x - touchX) * mouseSensitivity;
+ cameraPitch -= (y - touchY) * mouseSensitivity;
+
+ cameraPitch = THREE.MathUtils.clamp(
+  cameraPitch,
+  -Math.PI / 2.2,
+  Math.PI / 2.2
+ );
+
+ touchX = x;
+ touchY = y;
+}, { passive: true });
+
+renderer.domElement.addEventListener("touchend", () => {
+ touchX = null;
+ touchY = null;
 });
 
 // INTERACTIONS
 
-function showMessage(title,text){
- document.getElementById("msgtitle").textContent=title;
- document.getElementById("msgtext").textContent=text;
- document.getElementById("message").style.display="block";
+function showMessage(title, text) {
+ document.getElementById("msgtitle").textContent = title;
+ document.getElementById("msgtext").textContent = text;
+ document.getElementById("message").style.display = "block";
 }
 
-function closeMessage(){
- document.getElementById("message").style.display="none";
+function closeMessage() {
+ document.getElementById("message").style.display = "none";
 }
 
-function interact(){
-
- const distance=Math.hypot(
-  player.x+10,
-  player.z+10
+function interact() {
+ const distance = Math.hypot(
+  player.x + 10,
+  player.z + 10
  );
 
- if(distance<9){
+ if (distance < 9) {
   showMessage(
    "LAVERIE HIGH STREET",
    "Bienvenue dans la laverie. Les machines tournent toute la nuit."
   );
- }else{
+ } else {
   showMessage(
    "HIGH STREET",
-   "Explore le quartier. Découvre les commerces et les secrets de la ville."
+   "Explore le quartier et découvre ses secrets."
   );
  }
 }
 
-document.getElementById("interact").onclick=interact;
+document.getElementById("interact").onclick = interact;
+
+// GAME LOOP
+
+const clock = new THREE.Clock();
+
+function animate() {
+ requestAnimationFrame(animate);
+
+ const dt = Math.min(clock.getDelta(), 0.05);
+
+ // MOVEMENT INPUT VECTOR
+
+ let moveX = 0;
+ let moveZ = 0;
+
+ if (keys.z || keys.arrowup || pressed.forward) moveZ += 1;
+ if (keys.s || keys.arrowdown || pressed.back) moveZ -= 1;
+ if (keys.q || pressed.left) moveX -= 1;
+ if (keys.d || pressed.right) moveX += 1;
+
+ // NORMALIZE MOVEMENT
+
+ const length = Math.hypot(moveX, moveZ);
+
+ if (length > 0) {
+  moveX /= length;
+  moveZ /= length;
+ }
+
+ // CAMERA DIRECTION VECTOR
+
+ const forward = new THREE.Vector3(
+  -Math.sin(cameraYaw),
+  0,
+  -Math.cos(cameraYaw)
+ );
+
+ const right = new THREE.Vector3(
+  Math.cos(cameraYaw),
+  0,
+  -Math.sin(cameraYaw)
+ );
+
+ // WORLD MOVEMENT VECTOR
+
+ const movement = new THREE.Vector3();
+
+ movement.addScaledVector(forward, moveZ);
+ movement.addScaledVector(right, moveX);
+
+ player.x += movement.x * moveSpeed * dt;
+ player.z += movement.z * moveSpeed * dt;
+
+ // WORLD BOUNDARIES
+
+ player.x = THREE.MathUtils.clamp(player.x, -5.5, 5.5);
+ player.z = THREE.MathUtils.clamp(player.z, -45, 45);
+
+ // CAMERA POSITION AND DIRECTION
+
+ camera.position.set(
+  player.x,
+  1.65,
+  player.z
+ );
+
+ camera.rotation.order = "YXZ";
+ camera.rotation.y = cameraYaw;
+ camera.rotation.x = cameraPitch;
+ camera.rotation.z = 0;
+
+ // RENDER
+
+ renderer.render(scene, camera);
+}
+
+animate();
+
+addEventListener("resize", resize);
+
 
 // GAME LOOP
 
