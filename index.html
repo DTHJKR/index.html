@@ -1,5 +1,812 @@
 
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>HIGH STREET 0.8 - NIGHT COMBAT</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#030510;color:white;font-family:monospace;
+ touch-action:none;
+}
+canvas{
+ position:absolute;top:50%;left:50%;
+ transform:translate(-50%,-50%);
+ width:min(100vw,133.333vh);
+ height:min(75vw,100vh);
+ image-rendering:pixelated;
+}
+#hud{
+ position:fixed;top:10px;left:10px;z-index:5;
+ color:#e9c18b;text-shadow:2px 2px #000;
+ font-size:12px;line-height:1.6;pointer-events:none;
+}
+#help{
+ position:fixed;top:100px;left:10px;
+ font-size:10px;color:#c7c7d5;z-index:5;
+ pointer-events:none;
+}
+#crosshair{
+ position:fixed;top:50%;left:50%;
+ transform:translate(-50%,-50%);
+ color:white;font-size:22px;z-index:5;
+ pointer-events:none;
+}
+#controls{
+ position:fixed;bottom:10px;left:0;right:0;
+ display:flex;justify-content:space-between;
+ align-items:end;padding:10px;z-index:8;
+ pointer-events:none;
+}
+#pad{
+ display:grid;
+ grid-template-columns:48px 48px 48px;
+ grid-template-rows:45px 45px;
+ gap:4px;pointer-events:auto;
+}
+button{
+ background:#201e2be8;color:white;
+ border:2px solid #967b5d;border-radius:5px;
+ font-family:monospace;font-weight:bold;font-size:16px;
+}
+#pad button{padding:4px;touch-action:none}
+#up{grid-column:2;grid-row:1}
+#left{grid-column:1;grid-row:2}
+#down{grid-column:2;grid-row:2}
+#right{grid-column:3;grid-row:2}
+#actions{
+ display:flex;flex-direction:column;gap:6px;
+ pointer-events:auto;
+}
+#shoot{
+ width:85px;height:60px;background:#782f32;
+ font-size:13px;touch-action:manipulation;
+}
+#reload{
+ width:85px;height:43px;background:#45404c;
+ font-size:11px;touch-action:manipulation;
+}
+#message{
+ display:none;position:fixed;top:40%;left:10%;
+ width:80%;padding:18px;background:#151321ee;
+ border:2px solid #bd925c;text-align:center;z-index:15;
+}
+#message button{padding:10px}
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+ <strong>HIGH STREET</strong><br>
+ NIGHT COMBAT — 00:00<br>
+ <span id="health">SANTÉ : 100</span><br>
+ <span id="ammo">CARTOUCHES : 5</span><br>
+ <span id="targets">SQUELETTES : 5</span><br>
+ <span id="status">POSITION : BARRICADE</span>
+</div>
+
+<div id="help">
+ ZQSD / FLÈCHES : DÉPLACEMENT<br>
+ SOURIS / GLISSER : REGARDER<br>
+ ESPACE : TIRER<br>
+ R : RECHARGER
+</div>
+
+<div id="crosshair">+</div>
+
+<div id="controls">
+ <div id="pad">
+  <button id="up">▲</button>
+  <button id="left">◀</button>
+  <button id="down">▼</button>
+  <button id="right">▶</button>
+ </div>
+ <div id="actions">
+  <button id="shoot" type="button">TIRER</button>
+  <button id="reload" type="button">RECHARGER</button>
+ </div>
+</div>
+
+<div id="message">
+ <h2 id="msgtitle">HIGH STREET</h2>
+ <p id="msgtext"></p>
+ <button onclick="closeMessage()">FERMER</button>
+</div>
+
+<script type="module">
+import * as THREE from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+// =====================================
+// 1. SCÈNE ET FORMAT 4:3
+// =====================================
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x030617);
+scene.fog=new THREE.FogExp2(0x081020,0.009);
+
+const camera=new THREE.PerspectiveCamera(82,4/3,0.1,250);
+camera.rotation.order="YXZ";
+
+const renderer=new THREE.WebGLRenderer({
+ antialias:false,
+ powerPreference:"high-performance"
+});
+
+renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+
+function resize(){
+ const w=Math.min(innerWidth,innerHeight*4/3);
+ const h=w*3/4;
+
+ renderer.setSize(
+  Math.max(240,Math.floor(w/4)),
+  Math.max(180,Math.floor(h/4)),
+  false
+ );
+
+ renderer.domElement.style.width=w+"px";
+ renderer.domElement.style.height=h+"px";
+ camera.aspect=4/3;
+ camera.updateProjectionMatrix();
+}
+
+resize();
+scene.add(camera);
+
+// =====================================
+// 2. MATÉRIAUX
+// =====================================
+
+function mat(color,emissive=0){
+ return new THREE.MeshStandardMaterial({
+  color,emissive,roughness:1
+ });
+}
+
+const asphalt=mat(0x20232d);
+const concrete=mat(0x454550);
+const metal=mat(0x454b56);
+const dark=mat(0x171923);
+const brick=mat(0x493b42);
+const glass=mat(0x182b42,0x101728);
+const bone=mat(0xd8cfb8);
+const boneDark=mat(0x887b68);
+const eyeMat=mat(0x240707,0x8c0808);
+
+// =====================================
+// 3. LUMIÈRES
+// =====================================
+
+scene.add(new THREE.HemisphereLight(0x7183bd,0x11121e,0.9));
+
+const moon=new THREE.DirectionalLight(0x8296d0,1);
+moon.position.set(-25,40,-25);
+scene.add(moon);
+
+const moonSphere=new THREE.Mesh(
+ new THREE.SphereGeometry(2.2,12,10),
+ new THREE.MeshBasicMaterial({color:0xd5dff7})
+);
+moonSphere.position.set(-35,32,-75);
+scene.add(moonSphere);
+
+const moonGlow=new THREE.PointLight(0x687dbb,90,100);
+moonGlow.position.copy(moonSphere.position);
+scene.add(moonGlow);
+
+// =====================================
+// 4. CIEL ÉTOILÉ
+// =====================================
+
+const starsGeometry=new THREE.BufferGeometry();
+const starPositions=[];
+
+for(let i=0;i<850;i++){
+ starPositions.push(
+  (Math.random()-.5)*190,
+  12+Math.random()*65,
+  -15-Math.random()*140
+ );
+}
+
+starsGeometry.setAttribute(
+ "position",
+ new THREE.Float32BufferAttribute(starPositions,3)
+);
+
+scene.add(new THREE.Points(
+ starsGeometry,
+ new THREE.PointsMaterial({
+  color:0xe2e8ff,size:.22,sizeAttenuation:true
+ })
+));
+
+// =====================================
+// 5. OUTILS DE CONSTRUCTION
+// =====================================
+
+function box(w,h,d,material,x,y,z,parent=scene){
+ const o=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),material
+ );
+ o.position.set(x,y,z);
+ parent.add(o);
+ return o;
+}
+
+// =====================================
+// 6. TERRAIN ET VILLE
+// =====================================
+
+box(100,.3,180,asphalt,0,-.2,-65);
+box(30,.04,130,mat(0x252833),0,-.025,-65);
+
+for(let z=-10;z>-120;z-=10){
+ box(16,.025,.09,mat(0x77717b),0,.01,z);
+}
+
+function building(x,z,h,w,material){
+ box(w,h,8,material,x,h/2,z);
+
+ for(let y=2;y<h-1;y+=3){
+  for(let dx=-w/2+1;dx<w/2;dx+=2.5){
+   box(1,1.2,.08,glass,x+dx,y,z+4.05);
+  }
+ }
+}
+
+building(-16,-35,15,10,brick);
+building(16,-40,19,10,dark);
+building(-20,-75,22,12,dark);
+building(20,-80,17,12,brick);
+
+// Lampadaires
+for(let z=-8;z>-100;z-=19){
+ box(.12,5,.12,metal,12,2.5,z);
+ box(.8,.15,.4,mat(0xffbd70,0x80501c),12,5,z);
+
+ const lamp=new THREE.PointLight(0xffad69,22,20);
+ lamp.position.set(12,4.5,z);
+ scene.add(lamp);
+}
+
+// =====================================
+// 7. BARRICADE
+// =====================================
+
+const barricade=new THREE.Group();
+scene.add(barricade);
+
+box(12,1.05,.5,concrete,0,.52,8.8,barricade);
+box(12,.13,.65,metal,0,1.08,8.8,barricade);
+box(12,.13,.65,metal,0,.08,8.8,barricade);
+
+for(const x of [-5.7,-2.8,0,2.8,5.7]){
+ box(.18,1.4,.7,metal,x,.55,8.8,barricade);
+}
+
+for(let x=-5;x<=5;x+=2){
+ box(.06,.65,.03,dark,x,.55,8.53,barricade);
+}
+
+for(const x of [-4,-2,0,2,4]){
+ const sack=new THREE.Mesh(
+  new THREE.BoxGeometry(1.8,.32,.7),
+  mat(0x726b4a)
+ );
+ sack.position.set(x,1.3,8.8);
+ barricade.add(sack);
+}
+
+// =====================================
+// 8. JOUEUR ET CAMÉRA
+// =====================================
+
+const player={
+ x:0,z:10,angle:0,pitch:0,
+ health:100,speed:4
+};
+
+camera.position.set(0,1.7,player.z);
+
+// =====================================
+// 9. FUSIL À POMPE
+// =====================================
+
+const weapon=new THREE.Group();
+camera.add(weapon);
+
+const steel=new THREE.MeshStandardMaterial({
+ color:0x424b55,metalness:.75,roughness:.32
+});
+
+const steelDark=mat(0x202630);
+const gunWood=new THREE.MeshStandardMaterial({
+ color:0x80502f,roughness:.85
+});
+const woodDark=mat(0x492d1c);
+const sleeve=mat(0x282c37);
+const skin=mat(0xb18465);
+
+function gunPart(geometry,material,x,y,z){
+ const m=new THREE.Mesh(geometry,material);
+ m.position.set(x,y,z);
+ weapon.add(m);
+ return m;
+}
+
+// Canon
+const barrel=gunPart(
+ new THREE.CylinderGeometry(.048,.052,.95,12),
+ steel,0,.14,-.55
+);
+barrel.rotation.x=Math.PI/2;
+
+// Bouche du canon
+const muzzle=gunPart(
+ new THREE.CylinderGeometry(.055,.055,.07,12),
+ steelDark,0,.14,-1.03
+);
+muzzle.rotation.x=Math.PI/2;
+
+// Tube inférieur
+const tube=gunPart(
+ new THREE.CylinderGeometry(.029,.029,.76,10),
+ steel,0,.045,-.52
+);
+tube.rotation.x=Math.PI/2;
+
+// Boîtier
+gunPart(
+ new THREE.BoxGeometry(.21,.19,.43),
+ steel,.04,.015,-.17
+);
+
+// Crosse
+const stock=gunPart(
+ new THREE.BoxGeometry(.19,.20,.58),
+ gunWood,.18,-.045,.27
+);
+stock.rotation.x=-.04;
+
+gunPart(
+ new THREE.BoxGeometry(.20,.22,.045),
+ steelDark,.18,-.045,.565
+);
+
+// Pompe
+const pump=gunPart(
+ new THREE.BoxGeometry(.20,.15,.32),
+ gunWood,-.005,.005,-.55
+);
+
+for(let i=0;i<6;i++){
+ gunPart(
+  new THREE.BoxGeometry(.205,.012,.018),
+  woodDark,-.005,.083,-.67+i*.045
+ );
+}
+
+gunPart(
+ new THREE.BoxGeometry(.15,.27,.17),
+ gunWood,.17,-.20,.04
+).rotation.x=-.1;
+
+gunPart(
+ new THREE.TorusGeometry(.11,.018,6,12),
+ steel,.17,-.28,-.06
+).rotation.x=Math.PI/2;
+
+// Bras et mains
+const leftArm=gunPart(
+ new THREE.BoxGeometry(.23,.25,.50),
+ sleeve,-.16,-.25,-.43
+);
+leftArm.rotation.z=.2;
+
+gunPart(
+ new THREE.BoxGeometry(.17,.14,.22),
+ skin,-.045,-.09,-.57
+);
+
+const rightArm=gunPart(
+ new THREE.BoxGeometry(.23,.26,.43),
+ sleeve,.38,-.35,.18
+);
+rightArm.rotation.z=-.3;
+
+gunPart(
+ new THREE.SphereGeometry(.14,10,8),
+ skin,.25,-.20,.07
+);
+
+// Flash
+const muzzleFlash=new THREE.Mesh(
+ new THREE.ConeGeometry(.15,.4,8),
+ new THREE.MeshBasicMaterial({color:0xffa52c})
+);
+muzzleFlash.rotation.x=-Math.PI/2;
+muzzleFlash.position.set(0,.14,-1.2);
+muzzleFlash.visible=false;
+weapon.add(muzzleFlash);
+
+const muzzleLight=new THREE.PointLight(0xff9a35,0,5);
+muzzleLight.position.set(0,.14,-1.1);
+weapon.add(muzzleLight);
+
+weapon.position.set(.36,-.35,-.78);
+weapon.rotation.set(-.015,-.035,-.025);
+
+let recoil=0;
+let pumpTime=0;
+let ammo=5;
+let reloading=false;
+
+function updateWeapon(dt){
+ recoil=Math.max(0,recoil-dt*3.2);
+ pumpTime=Math.max(0,pumpTime-dt);
+
+ weapon.position.z=-.78+recoil*.18;
+ weapon.position.y=-.35-recoil*.04;
+ weapon.rotation.x=-.015-recoil*.1;
+
+ pump.position.z=pumpTime>.13?-.39:-.55;
+
+ muzzleFlash.visible=recoil>.15;
+ muzzleLight.intensity=recoil>.15?6:0;
+}
+
+// =====================================
+// 10. SQUELETTES
+// =====================================
+
+const enemies=[];
+
+function createSkeleton(x,z,id){
+ const group=new THREE.Group();
+ scene.add(group);
+
+ const enemy={
+  id,x,z,group,parts:[],detached:[],
+  alive:true,fallen:false,
+  speed:.25+Math.random()*.25,
+  phase:Math.random()*6
+ };
+
+ function part(name,geometry,material,px,py,pz){
+  const m=new THREE.Mesh(geometry,material);
+  m.position.set(px,py,pz);
+  m.userData.partName=name;
+  m.userData.enemy=enemy;
+  group.add(m);
+  enemy.parts.push(m);
+  return m;
+ }
+
+ part("bassin",new THREE.BoxGeometry(.52,.32,.3),
+  bone,0,1.18,0);
+
+ part("torse",new THREE.BoxGeometry(.68,.78,.32),
+  bone,0,1.75,0);
+
+ part("colonne",new THREE.CylinderGeometry(.07,.07,.85,7),
+  boneDark,0,1.75,-.04);
+
+ part("tête",new THREE.SphereGeometry(.29,9,8),
+  bone,0,2.52,0);
+
+ part("mâchoire",new THREE.BoxGeometry(.33,.14,.24),
+  boneDark,0,2.31,.09);
+
+ for(const side of [-1,1]){
+  const eye=new THREE.Mesh(
+   new THREE.SphereGeometry(.055,6,6),eyeMat
+  );
+  eye.position.set(side*.11,2.55,.245);
+  group.add(eye);
+ }
+
+ for(const side of [-1,1]){
+  part("bras",new THREE.CylinderGeometry(.11,.09,.5,7),
+   bone,side*.43,1.85,0);
+
+  part("avant-bras",new THREE.CylinderGeometry(.085,.09,.48,7),
+   bone,side*.51,1.35,.02);
+
+  part("main",new THREE.SphereGeometry(.11,7,6),
+   boneDark,side*.53,1.07,.04);
+
+  part("cuisse",new THREE.CylinderGeometry(.13,.11,.48,7),
+   bone,side*.17,.80,0);
+
+  part("tibia",new THREE.CylinderGeometry(.085,.10,.52,7),
+   bone,side*.17,.29,0);
+
+  part("pied",new THREE.BoxGeometry(.22,.12,.32),
+   boneDark,side*.17,.06,.08);
+ }
+
+ group.position.set(x,0,z);
+ enemies.push(enemy);
+ return enemy;
+}
+
+createSkeleton(-3,-8,1);
+createSkeleton(3,-12,2);
+createSkeleton(-5,-23,3);
+createSkeleton(5,-34,4);
+createSkeleton(0,-48,5);
+
+// =====================================
+// 11. PROJECTILES BALISTIQUES
+// =====================================
+
+const projectiles=[];
+
+const projectileMaterial=new THREE.MeshBasicMaterial({
+ color:0xffdc8a
+});
+
+const tracerMaterial=new THREE.LineBasicMaterial({
+ color:0xffb85b,transparent:true,opacity:.75
+});
+
+const gravity=9.81;
+const bulletSpeed=48;
+const raycaster=new THREE.Raycaster();
+
+function createBullet(origin,direction,spread){
+ const dir=direction.clone();
+ dir.x+=spread.x;
+ dir.y+=spread.y;
+ dir.z+=spread.z;
+ dir.normalize();
+
+ const mesh=new THREE.Mesh(
+  new THREE.SphereGeometry(.045,5,5),
+  projectileMaterial
+ );
+ mesh.position.copy(origin);
+ scene.add(mesh);
+
+ const trailGeometry=new THREE.BufferGeometry();
+ trailGeometry.setFromPoints([origin,origin.clone()]);
+
+ const trail=new THREE.Line(trailGeometry,tracerMaterial);
+ scene.add(trail);
+
+ projectiles.push({
+  mesh,trail,position:origin.clone(),
+  velocity:dir.multiplyScalar(bulletSpeed),
+  previous:origin.clone(),life:0
+ });
+}
+
+function updateProjectiles(dt){
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i];
+
+  p.previous.copy(p.position);
+  p.velocity.y-=gravity*dt;
+  p.position.addScaledVector(p.velocity,dt);
+  p.life+=dt;
+  p.mesh.position.copy(p.position);
+
+  p.trail.geometry.dispose();
+  p.trail.geometry=new THREE.BufferGeometry();
+  p.trail.geometry.setFromPoints([p.previous,p.position]);
+
+  const segment=p.position.clone().sub(p.previous);
+  const distance=segment.length();
+
+  if(distance>0){
+   raycaster.set(p.previous,segment.normalize());
+   raycaster.far=distance;
+
+   const targets=[];
+
+   for(const enemy of enemies){
+    if(!enemy.alive)continue;
+
+    for(const bodyPart of enemy.parts){
+     if(!bodyPart.userData.detached){
+      targets.push(bodyPart);
+     }
+    }
+   }
+
+   const hits=raycaster.intersectObjects(targets,false);
+
+   if(hits.length){
+    const direction=p.velocity.clone().normalize();
+    detachPart(hits[0].object,direction);
+    removeBullet(i);
+    continue;
+   }
+  }
+
+  if(p.position.y<.08||p.life>5.5){
+   removeBullet(i);
+  }
+ }
+}
+
+function removeBullet(i){
+ const p=projectiles[i];
+ scene.remove(p.mesh);
+ scene.remove(p.trail);
+ p.trail.geometry.dispose();
+ p.mesh.geometry.dispose();
+ projectiles.splice(i,1);
+}
+
+// =====================================
+// 12. IMPACTS ET DÉMEMBREMENT
+// =====================================
+
+function detachPart(part,direction){
+ if(part.userData.detached)return;
+
+ const enemy=part.userData.enemy;
+ if(!enemy)return;
+
+ part.userData.detached=true;
+ part.updateWorldMatrix(true,false);
+
+ const position=new THREE.Vector3();
+ const quaternion=new THREE.Quaternion();
+
+ part.getWorldPosition(position);
+ part.getWorldQuaternion(quaternion);
+
+ enemy.group.remove(part);
+ scene.add(part);
+
+ part.position.copy(position);
+ part.quaternion.copy(quaternion);
+
+ const velocity=direction.clone().multiplyScalar(3.5);
+ velocity.y+=2.8;
+
+ enemy.detached.push({
+  mesh:part,velocity,
+  spin:new THREE.Vector3(
+   Math.random()*5,Math.random()*5,Math.random()*5
+  )
+ });
+
+ const name=part.userData.partName;
+
+ if(name==="tibia"||name==="cuisse"||name==="pied"){
+  enemy.fallen=true;
+  enemy.speed=0;
+  enemy.group.rotation.z=.9;
+ }
+
+ if(name==="tête"||name==="torse"||name==="bassin"){
+  enemy.alive=false;
+ }
+
+ updateTargetCount();
+}
+
+function updateTargetCount(){
+ const remaining=enemies.filter(e=>e.alive).length;
+ document.getElementById("targets").textContent=
+  "SQUELETTES : "+remaining;
+}
+
+function updateDetached(dt){
+ for(const enemy of enemies){
+  for(const p of enemy.detached){
+   p.velocity.y-=gravity*dt;
+   p.mesh.position.addScaledVector(p.velocity,dt);
+
+   p.mesh.rotation.x+=p.spin.x*dt;
+   p.mesh.rotation.y+=p.spin.y*dt;
+   p.mesh.rotation.z+=p.spin.z*dt;
+
+   if(p.mesh.position.y<.12){
+    p.mesh.position.y=.12;
+    p.velocity.y=Math.abs(p.velocity.y)*.16;
+    p.velocity.x*=.6;
+    p.velocity.z*=.6;
+    p.spin.multiplyScalar(.5);
+   }
+  }
+ }
+}
+
+// =====================================
+// 13. TIR ET RECHARGEMENT
+// =====================================
+
+let lastShot=0;
+
+function shoot(){
+ const now=performance.now();
+
+ if(now-lastShot<650||reloading)return;
+
+ if(ammo<=0){
+  document.getElementById("ammo").textContent=
+   "VIDE — RECHARGER";
+  return;
+ }
+
+ lastShot=now;
+ ammo--;
+
+ document.getElementById("ammo").textContent=
+  "CARTOUCHES : "+ammo;
+
+ recoil=1;
+ pumpTime=.3;
+
+ const origin=new THREE.Vector3();
+ camera.getWorldPosition(origin);
+
+ const direction=new THREE.Vector3();
+ camera.getWorldDirection(direction);
+
+ for(let i=0;i<7;i++){
+  createBullet(origin,direction,{
+   x:(Math.random()-.5)*.035,
+   y:(Math.random()-.5)*.035,
+   z:(Math.random()-.5)*.015
+  });
+ }
+}
+
+function reload(){
+ if(reloading||ammo===5)return;
+
+ reloading=true;
+ document.getElementById("ammo").textContent=
+  "RECHARGEMENT...";
+
+ pumpTime=.8;
+
+ setTimeout(()=>{
+  ammo=5;
+  reloading=false;
+  document.getElementById("ammo").textContent=
+   "CARTOUCHES : 5";
+ },1700);
+}
+
+// =====================================
+// 14. COMMANDES CLAVIER
+// =====================================
+
+const keys={};
+const pressed={};
+
+addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+
+ if(e.code==="Space"){
+  e.preventDefault();
+  shoot();
+ }
+
+ if(e.key.toLowerCase()==="r"){
+  reload();
+ }
+});
+
+addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
 // =====================================
 // 15. COMMANDES TACTILES CORRIGÉES
 // =====================================
@@ -27,20 +834,179 @@ bind("down","back");
 bind("left","left");
 bind("right","right");
 
-// Tir : même fonction que la barre ESPACE
+// Les boutons d'action utilisent click.
+// Cela fonctionne au toucher et à la souris.
 const shootButton=document.getElementById("shoot");
+const reloadButton=document.getElementById("reload");
 
 shootButton.addEventListener("click",e=>{
  e.preventDefault();
  shoot();
 });
 
-// Rechargement : même fonction que la touche R
-const reloadButton=document.getElementById("reload");
-
 reloadButton.addEventListener("click",e=>{
  e.preventDefault();
  reload();
 });
 
+// =====================================
+// 16. REGARD HORIZONTAL ET VERTICAL
+// =====================================
 
+let dragging=false;
+let lastX=0;
+let lastY=0;
+
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"){
+  dragging=true;
+  lastX=e.clientX;
+  lastY=e.clientY;
+ }
+});
+
+addEventListener("pointerup",()=>dragging=false);
+addEventListener("pointercancel",()=>dragging=false);
+
+addEventListener("pointermove",e=>{
+ if(!dragging)return;
+
+ const dx=e.clientX-lastX;
+ const dy=e.clientY-lastY;
+
+ player.angle-=dx*.004;
+ player.pitch-=dy*.004;
+
+ player.pitch=THREE.MathUtils.clamp(
+  player.pitch,-1.1,1.1
+ );
+
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+// Glisser sur l'écran pour regarder sur mobile
+let touchX=null;
+let touchY=null;
+
+renderer.domElement.addEventListener("touchstart",e=>{
+ if(e.touches.length){
+  touchX=e.touches[0].clientX;
+  touchY=e.touches[0].clientY;
+ }
+},{passive:true});
+
+renderer.domElement.addEventListener("touchmove",e=>{
+ if(touchX===null)return;
+
+ const x=e.touches[0].clientX;
+ const y=e.touches[0].clientY;
+
+ player.angle-=(x-touchX)*.004;
+ player.pitch-=(y-touchY)*.004;
+
+ player.pitch=THREE.MathUtils.clamp(
+  player.pitch,-1.1,1.1
+ );
+
+ touchX=x;
+ touchY=y;
+},{passive:true});
+
+renderer.domElement.addEventListener("touchend",()=>{
+ touchX=null;
+ touchY=null;
+});
+
+// =====================================
+// 17. ANIMATION DES SQUELETTES
+// =====================================
+
+function updateEnemies(dt){
+ for(const enemy of enemies){
+  if(!enemy.alive||enemy.fallen)continue;
+
+  enemy.phase+=dt*3;
+
+  enemy.group.position.y=
+   Math.abs(Math.sin(enemy.phase))*.035;
+
+  if(Math.abs(enemy.z-player.z)<35){
+   const dx=player.x-enemy.x;
+   const dz=player.z-enemy.z;
+   const distance=Math.hypot(dx,dz);
+
+   if(distance>4){
+    enemy.z+=(dz/distance)*enemy.speed*dt;
+    enemy.x+=(dx/distance)*enemy.speed*.2*dt;
+   }
+  }
+
+  enemy.group.position.x=enemy.x;
+  enemy.group.position.z=enemy.z;
+ }
+}
+
+// =====================================
+// 18. INTERFACE
+// =====================================
+
+function showMessage(title,text){
+ document.getElementById("msgtitle").textContent=title;
+ document.getElementById("msgtext").textContent=text;
+ document.getElementById("message").style.display="block";
+}
+
+function closeMessage(){
+ document.getElementById("message").style.display="none";
+}
+
+window.closeMessage=closeMessage;
+
+// =====================================
+// 19. BOUCLE PRINCIPALE
+// =====================================
+
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.04);
+
+ let forward=0;
+ let turn=0;
+
+ if(keys.w||keys.z||keys.arrowup||pressed.forward)forward++;
+ if(keys.s||keys.arrowdown||pressed.back)forward--;
+
+ if(keys.a||keys.arrowleft||pressed.left)turn++;
+ if(keys.d||keys.arrowright||pressed.right)turn--;
+
+ player.angle+=turn*2*dt;
+
+ player.x+=Math.sin(player.angle)*forward*player.speed*dt;
+ player.z-=Math.cos(player.angle)*forward*player.speed*dt;
+
+ player.x=THREE.MathUtils.clamp(player.x,-5.5,5.5);
+ player.z=THREE.MathUtils.clamp(player.z,9.5,14);
+
+ camera.position.set(player.x,1.7,player.z);
+ camera.rotation.order="YXZ";
+ camera.rotation.y=player.angle;
+ camera.rotation.x=player.pitch;
+
+ updateEnemies(dt);
+ updateProjectiles(dt);
+ updateDetached(dt);
+ updateWeapon(dt);
+
+ renderer.render(scene,camera);
+}
+
+animate();
+addEventListener("resize",resize);
+
+</script>
+</body>
+</html>
