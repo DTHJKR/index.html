@@ -1,428 +1,46 @@
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no">
-<title>HIGH STREET</title>
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080711;font-family:monospace;color:white}
-canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
-#hud{position:fixed;top:12px;left:12px;z-index:5;color:#f0bb78;text-shadow:2px 2px #000;pointer-events:none}
-#help{position:fixed;top:65px;left:12px;font-size:11px;color:#ddd;z-index:5;pointer-events:none}
-#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;color:#fff;z-index:4;pointer-events:none}
-#controls{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;padding:10px;z-index:6;pointer-events:none}
-.pad{display:grid;grid-template-columns:52px 52px 52px;gap:4px;pointer-events:auto}
-button{background:#211c2ddd;color:white;border:2px solid #96704d;border-radius:5px;padding:13px;font-family:monospace;font-weight:bold;touch-action:none}
-#shoot{background:#762d2d;min-width:85px;pointer-events:auto}
-#message{display:none;position:fixed;top:40%;left:10%;width:80%;padding:18px;background:#171321ee;border:2px solid #bd925c;text-align:center;z-index:10}
-</style>
-</head>
-<body>
 
-<div id="hud">
- <strong>HIGH STREET</strong><br>
- QUARTIER 01 — 23:40<br>
- <span id="health">SANTÉ : 100</span><br>
- <span id="enemyStatus">ENNEMI : EN PATROUILLE</span>
-</div>
 
-<div id="help">ZQSD / FLÈCHES : BOUGER<br>GLISSER : REGARDER<br>CLIC / TIR : ATTAQUER</div>
-<div id="crosshair">+</div>
-
-<div id="controls">
- <div class="pad">
-  <button id="forward" style="grid-column:2">▲</button>
-  <button id="left">◀</button>
-  <button id="back">▼</button>
-  <button id="right">▶</button>
- </div>
- <button id="shoot">TIRER</button>
-</div>
-
-<div id="message">
- <h2 id="msgtitle">HIGH STREET</h2>
- <p id="msgtext"></p>
- <button onclick="closeMessage()">FERMER</button>
-</div>
-
-<script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
-// SCENE
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x100b19);
-scene.fog=new THREE.Fog(0x100b19,15,65);
-
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);
-camera.position.set(0,1.65,12);
-
-const renderer=new THREE.WebGLRenderer({antialias:false});
-renderer.setPixelRatio(1);
-document.body.appendChild(renderer.domElement);
-
-function resize(){
- const w=innerWidth,h=innerHeight;
- renderer.setSize(Math.max(240,Math.floor(w/4)),Math.max(180,Math.floor(h/4)),false);
- renderer.domElement.style.width="100%";
- renderer.domElement.style.height="100%";
- camera.aspect=w/h;
- camera.updateProjectionMatrix();
-}
-resize();
-
-// LIGHTS
-scene.add(new THREE.HemisphereLight(0x77718d,0x17111c,1.3));
-const moon=new THREE.DirectionalLight(0x8888aa,.7);
-moon.position.set(-10,20,10);
-scene.add(moon);
-
-// MATERIALS
-function mat(c,e=0){
- return new THREE.MeshStandardMaterial({color:c,emissive:e,roughness:1});
-}
-const asphalt=mat(0x25232b), pavement=mat(0x49434a);
-const brick=mat(0x493438), plaster=mat(0x625653);
-const glass=mat(0x172b3b,0x101a28), yellow=mat(0xd99b4c,0x513015);
-const metal=mat(0x44434a), wood=mat(0x594334), dark=mat(0x17151b);
-
-// BUILDING HELPERS
-function box(w,h,d,m,x,y,z){
- const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
- o.position.set(x,y,z);scene.add(o);return o;
-}
-
-// STREET
-box(100,.2,100,asphalt,0,-.15,0);
-box(5,.25,100,pavement,-11,.02,0);
-box(5,.25,100,pavement,11,.02,0);
-
-function building(x,z,h,m){
- box(7,h,12,m,x,h/2,z);
- box(7.2,.3,12.2,dark,x,h,z);
- for(let y=2;y<h-1;y+=3){
-  for(let dx=-2;dx<=2;dx+=2.5){
-   box(1.2,1.4,.12,glass,x+dx,y,z+6.07);
-  }
- }
-}
-building(-10,-16,14,brick);
-building(-10,0,18,plaster);
-building(-10,18,12,brick);
-building(10,-16,17,plaster);
-building(10,3,13,brick);
-building(10,21,19,plaster);
-
-// SHOP
-box(5.8,2.4,.2,glass,-10,1.4,-9.8);
-box(5.8,.5,.3,yellow,-10,3,-9.7);
-box(5.8,.45,.2,dark,10,3,-9.7);
-box(5.5,.15,.25,yellow,10,3,-9.5);
-
-for(let i=0;i<3;i++){
- const x=-12+i*2;
- box(1.2,1.5,.5,metal,x,.9,-9.3);
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.07,6,12),mat(0xc3b9a6));
- ring.position.set(x,.9,-9);
- scene.add(ring);
-}
-
-// STREET OBJECTS
-function bench(x,z){
- box(1.7,.15,.5,wood,x,.6,z);
- box(1.7,.15,.15,wood,x,1,z-.2);
- box(.12,.6,.12,metal,x-.65,.3,z);
- box(.12,.6,.12,metal,x+.65,.3,z);
-}
-bench(12,-12);bench(-13,15);
-
-for(const [x,z] of [[-14,5],[13,-25],[13,15]]){
- box(.8,1.2,.8,dark,x,.6,z);
- box(.9,.12,.9,metal,x,1.25,z);
-}
-for(const [x,z] of [[-13,-7],[13,5],[-12,25],[12,-28]]){
- const c=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.32,6),mat(0xa16b43));
- c.position.set(x,.18,z);c.rotation.z=1;scene.add(c);
-}
-
-for(let z=-30;z<40;z+=15){
- box(.12,5,.12,metal,13,2.5,z);
- box(.8,.15,.5,yellow,13,5,z);
- const light=new THREE.PointLight(0xffad59,8,15);
- light.position.set(13,4.7,z);scene.add(light);
-}
-
-// PLAYER
-const player={x:0,z:12,angle:0,speed:4,health:100};
-
-// CONTROLS
-const keys={},pressed={};
-addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
- if(e.key===" ")shoot();
-});
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+// =====================================
+// 15. COMMANDES TACTILES CORRIGÉES
+// =====================================
 
 function bind(id,key){
- const b=document.getElementById(id);
- b.addEventListener("pointerdown",e=>{e.preventDefault();pressed[key]=true;});
- ["pointerup","pointercancel","pointerleave"].forEach(ev=>{
-  b.addEventListener(ev,()=>pressed[key]=false);
- });
-}
-bind("forward","forward");bind("back","back");
-bind("left","left");bind("right","right");
+ const button=document.getElementById(id);
 
-let dragging=false,lastX=0;
-renderer.domElement.addEventListener("pointerdown",e=>{
- if(e.pointerType==="mouse"){dragging=true;lastX=e.clientX;}
-});
-addEventListener("pointerup",()=>dragging=false);
-addEventListener("pointermove",e=>{
- if(!dragging)return;
- player.angle-=(e.clientX-lastX)*.005;
- lastX=e.clientX;
-});
-
-let touchX=null;
-renderer.domElement.addEventListener("touchstart",e=>{
- if(e.touches.length)touchX=e.touches[0].clientX;
-},{passive:true});
-renderer.domElement.addEventListener("touchmove",e=>{
- if(touchX===null)return;
- const x=e.touches[0].clientX;
- player.angle-=(x-touchX)*.005;
- touchX=x;
-},{passive:true});
-renderer.domElement.addEventListener("touchend",()=>touchX=null);
-
-// ENEMY: SKELETON BUILT FROM SEPARATE BODY PARTS
-const enemy={
- x:0,z:-8,angle:0,alive:true,attackCooldown:0,
- parts:[],detached:[],speed:1.5
-};
-
-const bone=mat(0xd7cfad);
-const boneDark=mat(0x81765f);
-const eyeMat=mat(0x160b0b,0x550000);
-
-function makePart(name,geometry,material,x,y,z){
- const mesh=new THREE.Mesh(geometry,material);
- mesh.position.set(x,y,z);
- mesh.userData.partName=name;
- enemyGroup.add(mesh);
- enemy.parts.push(mesh);
- return mesh;
-}
-
-const enemyGroup=new THREE.Group();
-scene.add(enemyGroup);
-
-// Local body coordinates: feet at y=0
-makePart("bassin",new THREE.BoxGeometry(.55,.35,.3),bone,0,1.25,0);
-makePart("cage thoracique",new THREE.BoxGeometry(.75,.85,.35),bone,0,1.85,0);
-makePart("colonne vertebrale",new THREE.CylinderGeometry(.09,.09,.9,6),boneDark,0,1.8,-.03);
-makePart("crâne",new THREE.SphereGeometry(.32,7,6),bone,0,2.65,0);
-makePart("mâchoire",new THREE.BoxGeometry(.35,.15,.28),boneDark,0,2.42,.12);
-
-// Eyes
-const eye1=new THREE.Mesh(new THREE.SphereGeometry(.055,5,5),eyeMat);
-eye1.position.set(-.12,2.68,.27);enemyGroup.add(eye1);
-const eye2=eye1.clone();eye2.position.x=.12;enemyGroup.add(eye2);
-
-// Arms, separated into upper arms and forearms
-for(const side of [-1,1]){
- const s=side;
- makePart("bras "+s,new THREE.CylinderGeometry(.12,.1,.55,6),bone,s*.5,2,.0).rotation.z=-s*.18;
- makePart("avant-bras "+s,new THREE.CylinderGeometry(.09,.11,.5,6),bone,s*.62,1.48,.02).rotation.z=-s*.1;
- makePart("main "+s,new THREE.SphereGeometry(.13,6,5),boneDark,s*.66,1.2,.02);
-
- // Thighs and shins
- makePart("cuisse "+s,new THREE.CylinderGeometry(.14,.12,.55,6),bone,s*.19,.85,0);
- makePart("tibia "+s,new THREE.CylinderGeometry(.09,.11,.58,6),bone,s*.19,.3,0);
- makePart("pied "+s,new THREE.BoxGeometry(.25,.12,.4),boneDark,s*.19,.07,.08);
-}
-
-// Make a separate enemy group positioned in the world
-enemyGroup.position.set(enemy.x,0,enemy.z);
-
-// RAGDOLL / DISMEMBERMENT
-function detachPart(part,shotDirection){
- if(!part||!part.parent||part.userData.detached)return;
-
- part.userData.detached=true;
-
- // Convert to world position before detaching
- part.updateWorldMatrix(true,false);
- const worldPosition=new THREE.Vector3();
- const worldQuaternion=new THREE.Quaternion();
- part.getWorldPosition(worldPosition);
- part.getWorldQuaternion(worldQuaternion);
-
- enemyGroup.remove(part);
- scene.add(part);
- part.position.copy(worldPosition);
- part.quaternion.copy(worldQuaternion);
-
- const velocity=shotDirection.clone().multiplyScalar(3.2);
- velocity.y+=2.5+Math.random()*1.5;
-
- enemy.detached.push({
-  mesh:part,
-  velocity,
-  spin:new THREE.Vector3(
-   Math.random()*5,
-   Math.random()*5,
-   Math.random()*5
-  ),
-  life:0
+ button.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  pressed[key]=true;
  });
 
- if(part.userData.partName==="crâne"||
-    part.userData.partName==="cage thoracique"||
-    part.userData.partName==="bassin"){
-  enemy.alive=false;
+ function release(){
+  pressed[key]=false;
  }
- document.getElementById("enemyStatus").textContent=
-  enemy.alive?"ENNEMI : BLESSÉ":"ENNEMI : NEUTRALISÉ";
+
+ button.addEventListener("pointerup",release);
+ button.addEventListener("pointercancel",release);
+ button.addEventListener("lostpointercapture",release);
+ button.addEventListener("pointerleave",release);
 }
 
-// SHOOTING
-const raycaster=new THREE.Raycaster();
-const center=new THREE.Vector2(0,0);
-let lastShot=0;
+bind("up","forward");
+bind("down","back");
+bind("left","left");
+bind("right","right");
 
-function shoot(){
- const now=performance.now();
- if(now-lastShot<300)return;
- lastShot=now;
+// Tir : même fonction que la barre ESPACE
+const shootButton=document.getElementById("shoot");
 
- raycaster.setFromCamera(center,camera);
-
- const targets=enemy.parts.filter(p=>!p.userData.detached&&p.parent===enemyGroup);
- const hits=raycaster.intersectObjects(targets,false);
-
- if(hits.length){
-  const hit=hits[0];
-  const direction=new THREE.Vector3();
-  camera.getWorldDirection(direction);
-  detachPart(hit.object,direction);
-  document.getElementById("enemyStatus").textContent=
-   enemy.alive?"ENNEMI : TOUCHÉ":"ENNEMI : NEUTRALISÉ";
- }
-}
-document.getElementById("shoot").addEventListener("pointerdown",e=>{
- e.preventDefault();shoot();
-});
-renderer.domElement.addEventListener("click",()=>{
- if(!dragging)shoot();
+shootButton.addEventListener("click",e=>{
+ e.preventDefault();
+ shoot();
 });
 
-// ENEMY MOVEMENT AND ATTACK
-function updateEnemy(dt){
- if(!enemy.alive)return;
+// Rechargement : même fonction que la touche R
+const reloadButton=document.getElementById("reload");
 
- const dx=player.x-enemy.x;
- const dz=player.z-enemy.z;
- const distance=Math.hypot(dx,dz);
-
- if(distance<18){
-  enemy.angle=Math.atan2(dx,dz);
-  enemyGroup.rotation.y=enemy.angle;
-
-  if(distance>1.5){
-   enemy.x+=(dx/distance)*enemy.speed*dt;
-   enemy.z+=(dz/distance)*enemy.speed*dt;
-  }else{
-   enemy.attackCooldown-=dt;
-   if(enemy.attackCooldown<=0){
-    player.health=Math.max(0,player.health-10);
-    enemy.attackCooldown=1.2;
-    document.getElementById("health").textContent="SANTÉ : "+player.health;
-    if(player.health<=0){
-     showMessage("VOUS ÊTES À TERRE","Le squelette vous a neutralisé.");
-    }
-   }
-  }
- }else{
-  enemy.x+=Math.sin(performance.now()*.0006)*.3*dt;
-  enemy.z+=Math.cos(performance.now()*.0005)*.3*dt;
-  enemyGroup.rotation.y=Math.sin(performance.now()*.0005)*.5;
- }
- enemyGroup.position.set(enemy.x,0,enemy.z);
-
- // Small walking animation
- enemyGroup.position.y=Math.sin(performance.now()*.008)*.035;
-}
-
-// DETACHED BODY PART PHYSICS
-function updateRagdoll(dt){
- for(let i=enemy.detached.length-1;i>=0;i--){
-  const p=enemy.detached[i];
-  p.life+=dt;
-  p.velocity.y-=9.8*dt;
-  p.mesh.position.addScaledVector(p.velocity,dt);
-  p.mesh.rotation.x+=p.spin.x*dt;
-  p.mesh.rotation.y+=p.spin.y*dt;
-  p.mesh.rotation.z+=p.spin.z*dt;
-
-  if(p.mesh.position.y<.12){
-   p.mesh.position.y=.12;
-   p.velocity.y*=-.22;
-   p.velocity.x*=.65;
-   p.velocity.z*=.65;
-   p.spin.multiplyScalar(.5);
-  }
- }
-}
-
-// UI
-function showMessage(title,text){
- document.getElementById("msgtitle").textContent=title;
- document.getElementById("msgtext").textContent=text;
- document.getElementById("message").style.display="block";
-}
-function closeMessage(){
- document.getElementById("message").style.display="none";
-}
-window.closeMessage=closeMessage;
-
-// GAME LOOP
-const clock=new THREE.Clock();
-
-function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.05);
-
- let forward=0,turn=0;
- if(keys.w||keys.z||keys.arrowup||pressed.forward)forward++;
- if(keys.s||keys.arrowdown||pressed.back)forward--;
- if(keys.a||keys.arrowleft||pressed.left)turn++;
- if(keys.d||keys.arrowright||pressed.right)turn--;
-
- player.angle+=turn*2*dt;
-
- player.x+=Math.sin(player.angle)*forward*player.speed*dt;
- player.z-=Math.cos(player.angle)*forward*player.speed*dt;
-
- player.x=THREE.MathUtils.clamp(player.x,-5.5,5.5);
- player.z=THREE.MathUtils.clamp(player.z,-45,45);
-
- camera.position.set(player.x,1.65,player.z);
- camera.rotation.order="YXZ";
- camera.rotation.y=player.angle;
-
- updateEnemy(dt);
- updateRagdoll(dt);
-
- renderer.render(scene,camera);
-}
-animate();
-
-addEventListener("resize",resize);
-</script>
-</body>
-</html>
-
+reloadButton.addEventListener("click",e=>{
+ e.preventDefault();
+ reload();
+});
 
