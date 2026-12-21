@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+ <meta name="viewport" content="width=device-width,initial-scale=1" />
+ <title>High Street</title>
+ <style>
+  html, body { margin:0; background:#05030a; overflow:hidden; }
+ canvas { display:block; width:100vw; height:100vh; }
+</ style>
+</head>
+<body>
+<canvas id="game"></canvas> <script type="module">
+const script src = "https://unpkg.com/three@0.160.0/build/three.module.js";
+const { Scene, PerspectiveCamera, WebGLRenderer, Fog, Color, Group, Mesh, BoxGeometry, MeshStandardMaterial, Clock, Vector3 } = await import(script src);
+
+const canvas = document.getElementById("game");
+
+const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false });
+const scene = new Scene
+(); scene.fog = new Fog(0x05030a, 8, 22);
+
+const camera = new PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 3, 8);
+
+renderer.setClearColor(new Color(0x05030a));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+const ambient = new AmbientLight(0x3a4dff, 0.35);
+scene.add(ambient);
+
+const keyLight = new PointLight(0xffd1a3, 1.2, 50);
+keyLight.position.set(5, 8, 5);
+scene.add(keyLight);
+
+const grid = new Group();
+const matRoad = new MeshStandardMaterial({ color: 0x1a1d26, roughness: 1 });
+const matSidewalk = new MeshStandardMaterial({ color: 0x2b2e3a, roughness: 1 });
+const matWall = new MeshStandardMaterial({ color: 0x3f4454, roughness: 1 });
+
+const ground = new Mesh(new BoxGeometry(40, 0.1, 40), matRoad);
+ground.position.y = -0.05;
+grid.add(ground);
+
+const sidewalkL = new Mesh(new BoxGeometry(40, 0.1, 4), matSidewalk);
+sidewalkL.position.set(0, 0, 22);
+grid.add(sidewalkL);
+
+const sidewalkR = sidewalkL.clone();
+sidewalkR.position.z = -22;
+grid.add(sidewalkR);
+
+const buildings = new Group();
+for (let i = 0; i < 8; i++) {
+ const w = 3 + Math.random()*2;
+  const h = 4 + Math.random()*6;
+ const d = 3 + Math.random()*2;
+ const b = new Mesh(new BoxGeometry(w, h, d), matWall);
+ b.position.set(-14 + i*4, h/2, 22);
+ buildings.add(b); }
+grid . add(buildings); scene.add(grid);
+
+const clock = new Clock();
+const keys = new Set();
+addEventListener("keydown", e => keys.add(e.key));
+addEventListener("keyup", e => keys.delete(e.key));
+
+const player = new Mesh(new BoxGeometry(0.8, 1.6, 0.8), new MeshStandardMaterial({ color: 0xff6f61, roughness: 0.8
+}));
+
+player.position.set(0, 0.8, 18);
+grid.add(player);
+
+const camTarget = new Vector3();
+
+function resize() {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+addEventListener("resize", resize);
+resize();
+
+function loop() {
+  requestAnimationFrame(loop);
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  const speed = 6;
+ const forward = (keys.has("ArrowUp") || keys.has("w") ? 1 : 0)
+                 - (keys.has("ArrowDown") || keys.has("s") ? 1 : 0);
+  const side = (keys.has("ArrowRight") || keys.has("d") ? 1 : 0)
+            - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0);
+
+  player.position.x += side * speed * dt;
+ player.position.z += forward * speed * dt;
+
+  camTarget
+.copy(player.position);
+camera.position.set(
+ player.position.x, 6, player.position.z + 8);
+ camera.lookAt(camTarget);
+ renderer.render(scene, camera);
+}
+loop();
