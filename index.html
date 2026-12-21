@@ -1,1012 +1,113 @@
 
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>HIGH STREET 0.8 - NIGHT COMBAT</title>
-
+<title>HIGH STREET 1.0 — ZOMBIE NIGHT</title>
 <style>
-*{box-sizing:border-box}
-html,body{
- margin:0;width:100%;height:100%;overflow:hidden;
- background:#030510;color:white;font-family:monospace;
- touch-action:none;
-}
-canvas{
- position:absolute;top:50%;left:50%;
- transform:translate(-50%,-50%);
- width:min(100vw,133.333vh);
- height:min(75vw,100vh);
- image-rendering:pixelated;
-}
-#hud{
- position:fixed;top:10px;left:10px;z-index:5;
- color:#e9c18b;text-shadow:2px 2px #000;
- font-size:12px;line-height:1.6;pointer-events:none;
-}
-#help{
- position:fixed;top:100px;left:10px;
- font-size:10px;color:#c7c7d5;z-index:5;
- pointer-events:none;
-}
-#crosshair{
- position:fixed;top:50%;left:50%;
- transform:translate(-50%,-50%);
- color:white;font-size:22px;z-index:5;
- pointer-events:none;
-}
-#controls{
- position:fixed;bottom:10px;left:0;right:0;
- display:flex;justify-content:space-between;
- align-items:end;padding:10px;z-index:8;
- pointer-events:none;
-}
-#pad{
- display:grid;
- grid-template-columns:48px 48px 48px;
- grid-template-rows:45px 45px;
- gap:4px;pointer-events:auto;
-}
-button{
- background:#201e2be8;color:white;
- border:2px solid #967b5d;border-radius:5px;
- font-family:monospace;font-weight:bold;font-size:16px;
-}
-#pad button{padding:4px;touch-action:none}
-#up{grid-column:2;grid-row:1}
-#left{grid-column:1;grid-row:2}
-#down{grid-column:2;grid-row:2}
-#right{grid-column:3;grid-row:2}
-#actions{
- display:flex;flex-direction:column;gap:6px;
- pointer-events:auto;
-}
-#shoot{
- width:85px;height:60px;background:#782f32;
- font-size:13px;touch-action:manipulation;
-}
-#reload{
- width:85px;height:43px;background:#45404c;
- font-size:11px;touch-action:manipulation;
-}
-#message{
- display:none;position:fixed;top:40%;left:10%;
- width:80%;padding:18px;background:#151321ee;
- border:2px solid #bd925c;text-align:center;z-index:15;
-}
-#message button{padding:10px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030510;color:#fff;font-family:monospace;touch-action:none}
+canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100vw,133.333vh);height:min(75vw,100vh);image-rendering:pixelated}
+#hud{position:fixed;top:10px;left:10px;z-index:5;color:#e9c18b;text-shadow:2px 2px #000;font-size:12px;line-height:1.55;pointer-events:none}
+#help{position:fixed;top:112px;left:10px;z-index:5;color:#d0d0dc;font-size:10px;line-height:1.5;pointer-events:none}
+#controls{position:fixed;inset:auto 0 12px;display:flex;justify-content:space-between;align-items:end;padding:12px;z-index:10;pointer-events:none}
+#joystick{width:126px;height:126px;border:3px solid #96816b;border-radius:50%;background:#252638aa;position:relative;pointer-events:auto;touch-action:none;box-shadow:0 0 15px #0009}
+#stick{position:absolute;width:52px;height:52px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#a78a69;border:3px solid #e4c49a;box-shadow:0 3px 8px #000;pointer-events:none}
+#actions{display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+button{font-family:monospace;font-weight:bold;color:white;border:2px solid #967b5d;border-radius:7px;background:#292638;touch-action:manipulation;padding:9px}
+#shoot{width:94px;height:62px;background:#782f32;font-size:14px}#reload{width:94px;height:42px;font-size:11px}#switch{width:94px;height:42px;background:#34465a;font-size:11px}#voice{position:fixed;top:10px;right:10px;z-index:12;background:#252638eF;border-color:#8e9ab0;font-size:11px}#voiceStatus{position:fixed;top:52px;right:10px;z-index:12;color:#e9c18b;text-shadow:1px 1px #000;font-size:10px;max-width:145px;text-align:right;pointer-events:none}
+#message{display:none;position:fixed;top:40%;left:10%;width:80%;padding:18px;background:#151321ee;border:2px solid #bd925c;text-align:center;z-index:20}
+@media (max-width:600px){#help{top:105px;font-size:9px}#joystick{width:112px;height:112px}#stick{width:48px;height:48px}#controls{padding:9px}}
 </style>
 </head>
-
 <body>
-
-<div id="hud">
- <strong>HIGH STREET</strong><br>
- NIGHT COMBAT — 00:00<br>
- <span id="health">SANTÉ : 100</span><br>
- <span id="ammo">CARTOUCHES : 5</span><br>
- <span id="targets">SQUELETTES : 5</span><br>
- <span id="status">POSITION : BARRICADE</span>
-</div>
-
-<div id="help">
- ZQSD / FLÈCHES : DÉPLACEMENT<br>
- SOURIS / GLISSER : REGARDER<br>
- ESPACE : TIRER<br>
- R : RECHARGER
-</div>
-
-<div id="crosshair">+</div>
-
-<div id="controls">
- <div id="pad">
-  <button id="up">▲</button>
-  <button id="left">◀</button>
-  <button id="down">▼</button>
-  <button id="right">▶</button>
- </div>
- <div id="actions">
-  <button id="shoot" type="button">TIRER</button>
-  <button id="reload" type="button">RECHARGER</button>
- </div>
-</div>
-
-<div id="message">
- <h2 id="msgtitle">HIGH STREET</h2>
- <p id="msgtext"></p>
- <button onclick="closeMessage()">FERMER</button>
-</div>
-
+<div id="hud"><b>HIGH STREET 1.0</b><br>ZOMBIE NIGHT<br><span id="health">SANTÉ : 100</span><br><span id="ammo">FUSIL : 5 / 5</span><br><span id="targets">ZOMBIES : 5</span><br><span id="weaponName">ARME : FUSIL À POMPE</span></div>
+<div id="help">ZQSD : DÉPLACEMENT<br>SOURIS / GLISSER : REGARDER<br>ESPACE : TIRER · R : RECHARGER<br>1 / 2 : CHANGER D'ARME</div>
+<button id="voice">🎙 PARLER À CHATGPT</button><div id="voiceStatus">Voix non connectée</div>
+<div id="controls"><div id="joystick"><div id="stick"></div></div><div id="actions"><button id="shoot">TIRER</button><button id="switch">CHANGER 1/2</button><button id="reload">RECHARGER</button></div></div>
+<div id="message"><h2 id="msgtitle">HIGH STREET</h2><p id="msgtext"></p><button onclick="closeMessage()">FERMER</button></div>
 <script type="module">
-import * as THREE from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
-// =====================================
-// 1. SCÈNE ET FORMAT 4:3
-// =====================================
-
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x030617);
-scene.fog=new THREE.FogExp2(0x081020,0.009);
-
-const camera=new THREE.PerspectiveCamera(82,4/3,0.1,250);
-camera.rotation.order="YXZ";
-
-const renderer=new THREE.WebGLRenderer({
- antialias:false,
- powerPreference:"high-performance"
-});
-
-renderer.setPixelRatio(1);
-document.body.appendChild(renderer.domElement);
-
-function resize(){
- const w=Math.min(innerWidth,innerHeight*4/3);
- const h=w*3/4;
-
- renderer.setSize(
-  Math.max(240,Math.floor(w/4)),
-  Math.max(180,Math.floor(h/4)),
-  false
- );
-
- renderer.domElement.style.width=w+"px";
- renderer.domElement.style.height=h+"px";
- camera.aspect=4/3;
- camera.updateProjectionMatrix();
-}
-
-resize();
-scene.add(camera);
-
-// =====================================
-// 2. MATÉRIAUX
-// =====================================
-
-function mat(color,emissive=0){
- return new THREE.MeshStandardMaterial({
-  color,emissive,roughness:1
- });
-}
-
-const asphalt=mat(0x20232d);
-const concrete=mat(0x454550);
-const metal=mat(0x454b56);
-const dark=mat(0x171923);
-const brick=mat(0x493b42);
-const glass=mat(0x182b42,0x101728);
-const bone=mat(0xd8cfb8);
-const boneDark=mat(0x887b68);
-const eyeMat=mat(0x240707,0x8c0808);
-
-// =====================================
-// 3. LUMIÈRES
-// =====================================
-
-scene.add(new THREE.HemisphereLight(0x7183bd,0x11121e,0.9));
-
-const moon=new THREE.DirectionalLight(0x8296d0,1);
-moon.position.set(-25,40,-25);
-scene.add(moon);
-
-const moonSphere=new THREE.Mesh(
- new THREE.SphereGeometry(2.2,12,10),
- new THREE.MeshBasicMaterial({color:0xd5dff7})
-);
-moonSphere.position.set(-35,32,-75);
-scene.add(moonSphere);
-
-const moonGlow=new THREE.PointLight(0x687dbb,90,100);
-moonGlow.position.copy(moonSphere.position);
-scene.add(moonGlow);
-
-// =====================================
-// 4. CIEL ÉTOILÉ
-// =====================================
-
-const starsGeometry=new THREE.BufferGeometry();
-const starPositions=[];
-
-for(let i=0;i<850;i++){
- starPositions.push(
-  (Math.random()-.5)*190,
-  12+Math.random()*65,
-  -15-Math.random()*140
- );
-}
-
-starsGeometry.setAttribute(
- "position",
- new THREE.Float32BufferAttribute(starPositions,3)
-);
-
-scene.add(new THREE.Points(
- starsGeometry,
- new THREE.PointsMaterial({
-  color:0xe2e8ff,size:.22,sizeAttenuation:true
- })
-));
-
-// =====================================
-// 5. OUTILS DE CONSTRUCTION
-// =====================================
-
-function box(w,h,d,material,x,y,z,parent=scene){
- const o=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),material
- );
- o.position.set(x,y,z);
- parent.add(o);
- return o;
-}
-
-// =====================================
-// 6. TERRAIN ET VILLE
-// =====================================
-
-box(100,.3,180,asphalt,0,-.2,-65);
-box(30,.04,130,mat(0x252833),0,-.025,-65);
-
-for(let z=-10;z>-120;z-=10){
- box(16,.025,.09,mat(0x77717b),0,.01,z);
-}
-
-function building(x,z,h,w,material){
- box(w,h,8,material,x,h/2,z);
-
- for(let y=2;y<h-1;y+=3){
-  for(let dx=-w/2+1;dx<w/2;dx+=2.5){
-   box(1,1.2,.08,glass,x+dx,y,z+4.05);
-  }
- }
-}
-
-building(-16,-35,15,10,brick);
-building(16,-40,19,10,dark);
-building(-20,-75,22,12,dark);
-building(20,-80,17,12,brick);
-
-// Lampadaires
-for(let z=-8;z>-100;z-=19){
- box(.12,5,.12,metal,12,2.5,z);
- box(.8,.15,.4,mat(0xffbd70,0x80501c),12,5,z);
-
- const lamp=new THREE.PointLight(0xffad69,22,20);
- lamp.position.set(12,4.5,z);
- scene.add(lamp);
-}
-
-// =====================================
-// 7. BARRICADE
-// =====================================
-
-const barricade=new THREE.Group();
-scene.add(barricade);
-
-box(12,1.05,.5,concrete,0,.52,8.8,barricade);
-box(12,.13,.65,metal,0,1.08,8.8,barricade);
-box(12,.13,.65,metal,0,.08,8.8,barricade);
-
-for(const x of [-5.7,-2.8,0,2.8,5.7]){
- box(.18,1.4,.7,metal,x,.55,8.8,barricade);
-}
-
-for(let x=-5;x<=5;x+=2){
- box(.06,.65,.03,dark,x,.55,8.53,barricade);
-}
-
-for(const x of [-4,-2,0,2,4]){
- const sack=new THREE.Mesh(
-  new THREE.BoxGeometry(1.8,.32,.7),
-  mat(0x726b4a)
- );
- sack.position.set(x,1.3,8.8);
- barricade.add(sack);
-}
-
-// =====================================
-// 8. JOUEUR ET CAMÉRA
-// =====================================
-
-const player={
- x:0,z:10,angle:0,pitch:0,
- health:100,speed:4
-};
-
-camera.position.set(0,1.7,player.z);
-
-// =====================================
-// 9. FUSIL À POMPE
-// =====================================
-
-const weapon=new THREE.Group();
-camera.add(weapon);
-
-const steel=new THREE.MeshStandardMaterial({
- color:0x424b55,metalness:.75,roughness:.32
-});
-
-const steelDark=mat(0x202630);
-const gunWood=new THREE.MeshStandardMaterial({
- color:0x80502f,roughness:.85
-});
-const woodDark=mat(0x492d1c);
-const sleeve=mat(0x282c37);
-const skin=mat(0xb18465);
-
-function gunPart(geometry,material,x,y,z){
- const m=new THREE.Mesh(geometry,material);
- m.position.set(x,y,z);
- weapon.add(m);
- return m;
-}
-
-// Canon
-const barrel=gunPart(
- new THREE.CylinderGeometry(.048,.052,.95,12),
- steel,0,.14,-.55
-);
-barrel.rotation.x=Math.PI/2;
-
-// Bouche du canon
-const muzzle=gunPart(
- new THREE.CylinderGeometry(.055,.055,.07,12),
- steelDark,0,.14,-1.03
-);
-muzzle.rotation.x=Math.PI/2;
-
-// Tube inférieur
-const tube=gunPart(
- new THREE.CylinderGeometry(.029,.029,.76,10),
- steel,0,.045,-.52
-);
-tube.rotation.x=Math.PI/2;
-
-// Boîtier
-gunPart(
- new THREE.BoxGeometry(.21,.19,.43),
- steel,.04,.015,-.17
-);
-
-// Crosse
-const stock=gunPart(
- new THREE.BoxGeometry(.19,.20,.58),
- gunWood,.18,-.045,.27
-);
-stock.rotation.x=-.04;
-
-gunPart(
- new THREE.BoxGeometry(.20,.22,.045),
- steelDark,.18,-.045,.565
-);
-
-// Pompe
-const pump=gunPart(
- new THREE.BoxGeometry(.20,.15,.32),
- gunWood,-.005,.005,-.55
-);
-
-for(let i=0;i<6;i++){
- gunPart(
-  new THREE.BoxGeometry(.205,.012,.018),
-  woodDark,-.005,.083,-.67+i*.045
- );
-}
-
-gunPart(
- new THREE.BoxGeometry(.15,.27,.17),
- gunWood,.17,-.20,.04
-).rotation.x=-.1;
-
-gunPart(
- new THREE.TorusGeometry(.11,.018,6,12),
- steel,.17,-.28,-.06
-).rotation.x=Math.PI/2;
-
-// Bras et mains
-const leftArm=gunPart(
- new THREE.BoxGeometry(.23,.25,.50),
- sleeve,-.16,-.25,-.43
-);
-leftArm.rotation.z=.2;
-
-gunPart(
- new THREE.BoxGeometry(.17,.14,.22),
- skin,-.045,-.09,-.57
-);
-
-const rightArm=gunPart(
- new THREE.BoxGeometry(.23,.26,.43),
- sleeve,.38,-.35,.18
-);
-rightArm.rotation.z=-.3;
-
-gunPart(
- new THREE.SphereGeometry(.14,10,8),
- skin,.25,-.20,.07
-);
-
-// Flash
-const muzzleFlash=new THREE.Mesh(
- new THREE.ConeGeometry(.15,.4,8),
- new THREE.MeshBasicMaterial({color:0xffa52c})
-);
-muzzleFlash.rotation.x=-Math.PI/2;
-muzzleFlash.position.set(0,.14,-1.2);
-muzzleFlash.visible=false;
-weapon.add(muzzleFlash);
-
-const muzzleLight=new THREE.PointLight(0xff9a35,0,5);
-muzzleLight.position.set(0,.14,-1.1);
-weapon.add(muzzleLight);
-
-weapon.position.set(.36,-.35,-.78);
-weapon.rotation.set(-.015,-.035,-.025);
-
-let recoil=0;
-let pumpTime=0;
-let ammo=5;
-let reloading=false;
-
-function updateWeapon(dt){
- recoil=Math.max(0,recoil-dt*3.2);
- pumpTime=Math.max(0,pumpTime-dt);
-
- weapon.position.z=-.78+recoil*.18;
- weapon.position.y=-.35-recoil*.04;
- weapon.rotation.x=-.015-recoil*.1;
-
- pump.position.z=pumpTime>.13?-.39:-.55;
-
- muzzleFlash.visible=recoil>.15;
- muzzleLight.intensity=recoil>.15?6:0;
-}
-
-// =====================================
-// 10. SQUELETTES
-// =====================================
-
-const enemies=[];
-
-function createSkeleton(x,z,id){
- const group=new THREE.Group();
- scene.add(group);
-
- const enemy={
-  id,x,z,group,parts:[],detached:[],
-  alive:true,fallen:false,
-  speed:.25+Math.random()*.25,
-  phase:Math.random()*6
- };
-
- function part(name,geometry,material,px,py,pz){
-  const m=new THREE.Mesh(geometry,material);
-  m.position.set(px,py,pz);
-  m.userData.partName=name;
-  m.userData.enemy=enemy;
-  group.add(m);
-  enemy.parts.push(m);
-  return m;
- }
-
- part("bassin",new THREE.BoxGeometry(.52,.32,.3),
-  bone,0,1.18,0);
-
- part("torse",new THREE.BoxGeometry(.68,.78,.32),
-  bone,0,1.75,0);
-
- part("colonne",new THREE.CylinderGeometry(.07,.07,.85,7),
-  boneDark,0,1.75,-.04);
-
- part("tête",new THREE.SphereGeometry(.29,9,8),
-  bone,0,2.52,0);
-
- part("mâchoire",new THREE.BoxGeometry(.33,.14,.24),
-  boneDark,0,2.31,.09);
-
- for(const side of [-1,1]){
-  const eye=new THREE.Mesh(
-   new THREE.SphereGeometry(.055,6,6),eyeMat
-  );
-  eye.position.set(side*.11,2.55,.245);
-  group.add(eye);
- }
-
- for(const side of [-1,1]){
-  part("bras",new THREE.CylinderGeometry(.11,.09,.5,7),
-   bone,side*.43,1.85,0);
-
-  part("avant-bras",new THREE.CylinderGeometry(.085,.09,.48,7),
-   bone,side*.51,1.35,.02);
-
-  part("main",new THREE.SphereGeometry(.11,7,6),
-   boneDark,side*.53,1.07,.04);
-
-  part("cuisse",new THREE.CylinderGeometry(.13,.11,.48,7),
-   bone,side*.17,.80,0);
-
-  part("tibia",new THREE.CylinderGeometry(.085,.10,.52,7),
-   bone,side*.17,.29,0);
-
-  part("pied",new THREE.BoxGeometry(.22,.12,.32),
-   boneDark,side*.17,.06,.08);
- }
-
- group.position.set(x,0,z);
- enemies.push(enemy);
- return enemy;
-}
-
-createSkeleton(-3,-8,1);
-createSkeleton(3,-12,2);
-createSkeleton(-5,-23,3);
-createSkeleton(5,-34,4);
-createSkeleton(0,-48,5);
-
-// =====================================
-// 11. PROJECTILES BALISTIQUES
-// =====================================
-
-const projectiles=[];
-
-const projectileMaterial=new THREE.MeshBasicMaterial({
- color:0xffdc8a
-});
-
-const tracerMaterial=new THREE.LineBasicMaterial({
- color:0xffb85b,transparent:true,opacity:.75
-});
-
-const gravity=9.81;
-const bulletSpeed=48;
-const raycaster=new THREE.Raycaster();
-
-function createBullet(origin,direction,spread){
- const dir=direction.clone();
- dir.x+=spread.x;
- dir.y+=spread.y;
- dir.z+=spread.z;
- dir.normalize();
-
- const mesh=new THREE.Mesh(
-  new THREE.SphereGeometry(.045,5,5),
-  projectileMaterial
- );
- mesh.position.copy(origin);
- scene.add(mesh);
-
- const trailGeometry=new THREE.BufferGeometry();
- trailGeometry.setFromPoints([origin,origin.clone()]);
-
- const trail=new THREE.Line(trailGeometry,tracerMaterial);
- scene.add(trail);
-
- projectiles.push({
-  mesh,trail,position:origin.clone(),
-  velocity:dir.multiplyScalar(bulletSpeed),
-  previous:origin.clone(),life:0
- });
-}
-
-function updateProjectiles(dt){
- for(let i=projectiles.length-1;i>=0;i--){
-  const p=projectiles[i];
-
-  p.previous.copy(p.position);
-  p.velocity.y-=gravity*dt;
-  p.position.addScaledVector(p.velocity,dt);
-  p.life+=dt;
-  p.mesh.position.copy(p.position);
-
-  p.trail.geometry.dispose();
-  p.trail.geometry=new THREE.BufferGeometry();
-  p.trail.geometry.setFromPoints([p.previous,p.position]);
-
-  const segment=p.position.clone().sub(p.previous);
-  const distance=segment.length();
-
-  if(distance>0){
-   raycaster.set(p.previous,segment.normalize());
-   raycaster.far=distance;
-
-   const targets=[];
-
-   for(const enemy of enemies){
-    if(!enemy.alive)continue;
-
-    for(const bodyPart of enemy.parts){
-     if(!bodyPart.userData.detached){
-      targets.push(bodyPart);
-     }
-    }
-   }
-
-   const hits=raycaster.intersectObjects(targets,false);
-
-   if(hits.length){
-    const direction=p.velocity.clone().normalize();
-    detachPart(hits[0].object,direction);
-    removeBullet(i);
-    continue;
-   }
-  }
-
-  if(p.position.y<.08||p.life>5.5){
-   removeBullet(i);
-  }
- }
-}
-
-function removeBullet(i){
- const p=projectiles[i];
- scene.remove(p.mesh);
- scene.remove(p.trail);
- p.trail.geometry.dispose();
- p.mesh.geometry.dispose();
- projectiles.splice(i,1);
-}
-
-// =====================================
-// 12. IMPACTS ET DÉMEMBREMENT
-// =====================================
-
-function detachPart(part,direction){
- if(part.userData.detached)return;
-
- const enemy=part.userData.enemy;
- if(!enemy)return;
-
- part.userData.detached=true;
- part.updateWorldMatrix(true,false);
-
- const position=new THREE.Vector3();
- const quaternion=new THREE.Quaternion();
-
- part.getWorldPosition(position);
- part.getWorldQuaternion(quaternion);
-
- enemy.group.remove(part);
- scene.add(part);
-
- part.position.copy(position);
- part.quaternion.copy(quaternion);
-
- const velocity=direction.clone().multiplyScalar(3.5);
- velocity.y+=2.8;
-
- enemy.detached.push({
-  mesh:part,velocity,
-  spin:new THREE.Vector3(
-   Math.random()*5,Math.random()*5,Math.random()*5
-  )
- });
-
- const name=part.userData.partName;
-
- if(name==="tibia"||name==="cuisse"||name==="pied"){
-  enemy.fallen=true;
-  enemy.speed=0;
-  enemy.group.rotation.z=.9;
- }
-
- if(name==="tête"||name==="torse"||name==="bassin"){
-  enemy.alive=false;
- }
-
- updateTargetCount();
-}
-
-function updateTargetCount(){
- const remaining=enemies.filter(e=>e.alive).length;
- document.getElementById("targets").textContent=
-  "SQUELETTES : "+remaining;
-}
-
-function updateDetached(dt){
- for(const enemy of enemies){
-  for(const p of enemy.detached){
-   p.velocity.y-=gravity*dt;
-   p.mesh.position.addScaledVector(p.velocity,dt);
-
-   p.mesh.rotation.x+=p.spin.x*dt;
-   p.mesh.rotation.y+=p.spin.y*dt;
-   p.mesh.rotation.z+=p.spin.z*dt;
-
-   if(p.mesh.position.y<.12){
-    p.mesh.position.y=.12;
-    p.velocity.y=Math.abs(p.velocity.y)*.16;
-    p.velocity.x*=.6;
-    p.velocity.z*=.6;
-    p.spin.multiplyScalar(.5);
-   }
-  }
- }
-}
-
-// =====================================
-// 13. TIR ET RECHARGEMENT
-// =====================================
-
-let lastShot=0;
-
-function shoot(){
- const now=performance.now();
-
- if(now-lastShot<650||reloading)return;
-
- if(ammo<=0){
-  document.getElementById("ammo").textContent=
-   "VIDE — RECHARGER";
-  return;
- }
-
- lastShot=now;
- ammo--;
-
- document.getElementById("ammo").textContent=
-  "CARTOUCHES : "+ammo;
-
- recoil=1;
- pumpTime=.3;
-
- const origin=new THREE.Vector3();
- camera.getWorldPosition(origin);
-
- const direction=new THREE.Vector3();
- camera.getWorldDirection(direction);
-
- for(let i=0;i<7;i++){
-  createBullet(origin,direction,{
-   x:(Math.random()-.5)*.035,
-   y:(Math.random()-.5)*.035,
-   z:(Math.random()-.5)*.015
-  });
- }
-}
-
-function reload(){
- if(reloading||ammo===5)return;
-
- reloading=true;
- document.getElementById("ammo").textContent=
-  "RECHARGEMENT...";
-
- pumpTime=.8;
-
- setTimeout(()=>{
-  ammo=5;
-  reloading=false;
-  document.getElementById("ammo").textContent=
-   "CARTOUCHES : 5";
- },1700);
-}
-
-// =====================================
-// 14. COMMANDES CLAVIER
-// =====================================
-
-const keys={};
-const pressed={};
-
-addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
-
- if(e.code==="Space"){
-  e.preventDefault();
-  shoot();
- }
-
- if(e.key.toLowerCase()==="r"){
-  reload();
- }
-});
-
-addEventListener("keyup",e=>{
- keys[e.key.toLowerCase()]=false;
-});
-
-// =====================================
-// 15. COMMANDES TACTILES CORRIGÉES
-// =====================================
-
-function bind(id,key){
- const button=document.getElementById(id);
-
- button.addEventListener("pointerdown",e=>{
-  e.preventDefault();
-  pressed[key]=true;
- });
-
- function release(){
-  pressed[key]=false;
- }
-
- button.addEventListener("pointerup",release);
- button.addEventListener("pointercancel",release);
- button.addEventListener("lostpointercapture",release);
- button.addEventListener("pointerleave",release);
-}
-
-bind("up","forward");
-bind("down","back");
-bind("left","left");
-bind("right","right");
-
-// Les boutons d'action utilisent click.
-// Cela fonctionne au toucher et à la souris.
-const shootButton=document.getElementById("shoot");
-const reloadButton=document.getElementById("reload");
-
-shootButton.addEventListener("click",e=>{
- e.preventDefault();
- shoot();
-});
-
-reloadButton.addEventListener("click",e=>{
- e.preventDefault();
- reload();
-});
-
-// =====================================
-// 16. REGARD HORIZONTAL ET VERTICAL
-// =====================================
-
-let dragging=false;
-let lastX=0;
-let lastY=0;
-
-renderer.domElement.addEventListener("pointerdown",e=>{
- if(e.pointerType==="mouse"){
-  dragging=true;
-  lastX=e.clientX;
-  lastY=e.clientY;
- }
-});
-
-addEventListener("pointerup",()=>dragging=false);
-addEventListener("pointercancel",()=>dragging=false);
-
-addEventListener("pointermove",e=>{
- if(!dragging)return;
-
- const dx=e.clientX-lastX;
- const dy=e.clientY-lastY;
-
- player.angle-=dx*.004;
- player.pitch-=dy*.004;
-
- player.pitch=THREE.MathUtils.clamp(
-  player.pitch,-1.1,1.1
- );
-
- lastX=e.clientX;
- lastY=e.clientY;
-});
-
-// Glisser sur l'écran pour regarder sur mobile
-let touchX=null;
-let touchY=null;
-
-renderer.domElement.addEventListener("touchstart",e=>{
- if(e.touches.length){
-  touchX=e.touches[0].clientX;
-  touchY=e.touches[0].clientY;
- }
-},{passive:true});
-
-renderer.domElement.addEventListener("touchmove",e=>{
- if(touchX===null)return;
-
- const x=e.touches[0].clientX;
- const y=e.touches[0].clientY;
-
- player.angle-=(x-touchX)*.004;
- player.pitch-=(y-touchY)*.004;
-
- player.pitch=THREE.MathUtils.clamp(
-  player.pitch,-1.1,1.1
- );
-
- touchX=x;
- touchY=y;
-},{passive:true});
-
-renderer.domElement.addEventListener("touchend",()=>{
- touchX=null;
- touchY=null;
-});
-
-// =====================================
-// 17. ANIMATION DES SQUELETTES
-// =====================================
-
-function updateEnemies(dt){
- for(const enemy of enemies){
-  if(!enemy.alive||enemy.fallen)continue;
-
-  enemy.phase+=dt*3;
-
-  enemy.group.position.y=
-   Math.abs(Math.sin(enemy.phase))*.035;
-
-  if(Math.abs(enemy.z-player.z)<35){
-   const dx=player.x-enemy.x;
-   const dz=player.z-enemy.z;
-   const distance=Math.hypot(dx,dz);
-
-   if(distance>4){
-    enemy.z+=(dz/distance)*enemy.speed*dt;
-    enemy.x+=(dx/distance)*enemy.speed*.2*dt;
-   }
-  }
-
-  enemy.group.position.x=enemy.x;
-  enemy.group.position.z=enemy.z;
- }
-}
-
-// =====================================
-// 18. INTERFACE
-// =====================================
-
-function showMessage(title,text){
- document.getElementById("msgtitle").textContent=title;
- document.getElementById("msgtext").textContent=text;
- document.getElementById("message").style.display="block";
-}
-
-function closeMessage(){
- document.getElementById("message").style.display="none";
-}
-
-window.closeMessage=closeMessage;
-
-// =====================================
-// 19. BOUCLE PRINCIPALE
-// =====================================
-
-const clock=new THREE.Clock();
-
-function animate(){
- requestAnimationFrame(animate);
-
- const dt=Math.min(clock.getDelta(),.04);
-
- let forward=0;
- let turn=0;
-
- if(keys.w||keys.z||keys.arrowup||pressed.forward)forward++;
- if(keys.s||keys.arrowdown||pressed.back)forward--;
-
- if(keys.a||keys.arrowleft||pressed.left)turn++;
- if(keys.d||keys.arrowright||pressed.right)turn--;
-
- player.angle+=turn*2*dt;
-
- player.x+=Math.sin(player.angle)*forward*player.speed*dt;
- player.z-=Math.cos(player.angle)*forward*player.speed*dt;
-
- player.x=THREE.MathUtils.clamp(player.x,-5.5,5.5);
- player.z=THREE.MathUtils.clamp(player.z,9.5,14);
-
- camera.position.set(player.x,1.7,player.z);
- camera.rotation.order="YXZ";
- camera.rotation.y=player.angle;
- camera.rotation.x=player.pitch;
-
- updateEnemies(dt);
- updateProjectiles(dt);
- updateDetached(dt);
- updateWeapon(dt);
-
- renderer.render(scene,camera);
-}
-
-animate();
-addEventListener("resize",resize);
-
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ---------- Scène / rendu ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x030617);scene.fog=new THREE.FogExp2(0x081020,.009);
+const camera=new THREE.PerspectiveCamera(82,4/3,.1,250);camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(1);document.body.appendChild(renderer.domElement);
+function resize(){const w=Math.min(innerWidth,innerHeight*4/3),h=w*3/4;renderer.setSize(Math.max(240,Math.floor(w/4)),Math.max(180,Math.floor(h/4)),false);renderer.domElement.style.width=w+'px';renderer.domElement.style.height=h+'px';camera.aspect=4/3;camera.updateProjectionMatrix()}resize();scene.add(camera);
+const mat=(c,e=0)=>new THREE.MeshStandardMaterial({color:c,emissive:e,roughness:1});
+const asphalt=mat(0x20232d),concrete=mat(0x454550),metal=mat(0x454b56),dark=mat(0x171923),brick=mat(0x493b42),glass=mat(0x182b42,0x101728),bone=mat(0xd8cfb8),flesh=mat(0x795044),skinDark=mat(0x382b2b),eyeMat=mat(0x240707,0x8c0808);
+scene.add(new THREE.HemisphereLight(0x7183bd,0x11121e,.9));const moon=new THREE.DirectionalLight(0x8296d0,1);moon.position.set(-25,40,-25);scene.add(moon);
+const moonBall=new THREE.Mesh(new THREE.SphereGeometry(2.2,12,10),new THREE.MeshBasicMaterial({color:0xd5dff7}));moonBall.position.set(-35,32,-75);scene.add(moonBall);const moonGlow=new THREE.PointLight(0x687dbb,90,100);moonGlow.position.copy(moonBall.position);scene.add(moonGlow);
+const stars=[];for(let i=0;i<850;i++)stars.push((Math.random()-.5)*190,12+Math.random()*65,-15-Math.random()*140);const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xe2e8ff,size:.22})));
+function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o}
+box(100,.3,180,asphalt,0,-.2,-65);box(30,.04,130,mat(0x252833),0,-.025,-65);for(let z=-10;z>-120;z-=10)box(16,.025,.09,mat(0x77717b),0,.01,z);
+function building(x,z,h,w,m){box(w,h,8,m,x,h/2,z);for(let y=2;y<h-1;y+=3)for(let dx=-w/2+1;dx<w/2;dx+=2.5)box(1,1.2,.08,glass,x+dx,y,z+4.05)}
+building(-16,-35,15,10,brick);building(16,-40,19,10,dark);building(-20,-75,22,12,dark);building(20,-80,17,12,brick);
+for(let z=-8;z>-100;z-=19){box(.12,5,.12,metal,12,2.5,z);box(.8,.15,.4,mat(0xffbd70,0x80501c),12,5,z);const l=new THREE.PointLight(0xffad69,22,20);l.position.set(12,4.5,z);scene.add(l)}
+const barricade=new THREE.Group();scene.add(barricade);box(12,1.05,.5,concrete,0,.52,8.8,barricade);box(12,.13,.65,metal,0,1.08,8.8,barricade);box(12,.13,.65,metal,0,.08,8.8,barricade);for(const x of [-5.7,-2.8,0,2.8,5.7])box(.18,1.4,.7,metal,x,.55,8.8,barricade);for(const x of [-4,-2,0,2,4])box(1.8,.32,.7,mat(0x726b4a),x,1.3,8.8,barricade);
+
+// ---------- Audio : musique alternée et effets ----------
+const audioFiles={jazz:'audio/jazz-loop.mp3',sax:'audio/saxophone.mp3',shotgun:'audio/shotgun.mp3',arrow1:'audio/arrow-1.mp3',arrow2:'audio/arrow-2.mp3',impact1:'audio/impact-1.mp3',impact2:'audio/impact-2.mp3',organic:'audio/organic-impact.mp3',western1:'audio/western-1.mp3',western2:'audio/western-2.mp3'};
+const sounds={};let musicStarted=false,musicCurrent='jazz',musicTimer=null;
+function makeAudio(key,loop=false,volume=1){const a=new Audio(audioFiles[key]);a.preload='auto';a.loop=loop;a.volume=volume;sounds[key]=a;return a}
+for(const k of Object.keys(audioFiles))makeAudio(k,k==='jazz'||k==='sax',1);
+function playSound(key,volume=1){const base=sounds[key];if(!base)return;const a=base.cloneNode();a.volume=volume;a.play().catch(()=>{});return a}
+function fadeTo(key){const next=sounds[key];if(!next)return;next.currentTime=0;next.volume=0;next.play().catch(()=>{});const old=sounds[musicCurrent];const start=performance.now(),duration=2200;function fade(now){const t=Math.min(1,(now-start)/duration);next.volume=.15*t;if(old)old.volume=.15*(1-t);if(t<1)requestAnimationFrame(fade);else if(old&&old!==next){old.pause();old.currentTime=0}musicCurrent=key}requestAnimationFrame(fade)}
+function startMusic(){if(musicStarted)return;musicStarted=true;fadeTo('jazz');musicTimer=setInterval(()=>fadeTo(musicCurrent==='jazz'?'sax':'jazz'),90000)}
+function stopMusic(){clearInterval(musicTimer);for(const k of ['jazz','sax']){sounds[k].pause();sounds[k].currentTime=0}musicStarted=false}
+addEventListener('pointerdown',startMusic,{once:true});addEventListener('keydown',startMusic,{once:true});
+
+// ---------- Joueur ----------
+const player={x:0,z:10,angle:0,pitch:0,health:100,speed:4};camera.position.set(0,1.7,10);
+
+// ---------- Armes ----------
+const weaponRoot=new THREE.Group();camera.add(weaponRoot);const steel=new THREE.MeshStandardMaterial({color:0x424b55,metalness:.7,roughness:.35}),wood=mat(0x80502f),sleeve=mat(0x282c37),hand=mat(0xb18465);
+function gunPart(g,m,x,y,z){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);gunGroup.add(o);return o}
+const gunGroup=new THREE.Group();weaponRoot.add(gunGroup);
+let barrel=gunPart(new THREE.CylinderGeometry(.048,.052,.95,12),steel,0,.14,-.55);barrel.rotation.x=Math.PI/2;let muzzle=gunPart(new THREE.CylinderGeometry(.055,.055,.07,12),mat(0x202630),0,.14,-1.03);muzzle.rotation.x=Math.PI/2;gunPart(new THREE.BoxGeometry(.21,.19,.43),steel,.04,.015,-.17);gunPart(new THREE.BoxGeometry(.19,.2,.58),wood,.18,-.045,.27);gunPart(new THREE.BoxGeometry(.20,.22,.045),mat(0x202630),.18,-.045,.565);const pump=gunPart(new THREE.BoxGeometry(.20,.15,.32),wood,-.005,.005,-.55);gunPart(new THREE.BoxGeometry(.23,.25,.5),sleeve,-.16,-.25,-.43);gunPart(new THREE.BoxGeometry(.17,.14,.22),hand,-.045,-.09,-.57);gunPart(new THREE.BoxGeometry(.23,.26,.43),sleeve,.38,-.35,.18);gunPart(new THREE.SphereGeometry(.14,10,8),hand,.25,-.20,.07);
+const flash=new THREE.Mesh(new THREE.ConeGeometry(.15,.4,8),new THREE.MeshBasicMaterial({color:0xffa52c}));flash.rotation.x=-Math.PI/2;flash.position.set(0,.14,-1.2);flash.visible=false;weaponRoot.add(flash);const flashLight=new THREE.PointLight(0xff9a35,0,5);flashLight.position.set(0,.14,-1.1);weaponRoot.add(flashLight);
+const bowGroup=new THREE.Group();weaponRoot.add(bowGroup);bowGroup.visible=false;const bowMat=mat(0x76502e);const bowCurve=new THREE.Mesh(new THREE.TorusGeometry(.38,.035,8,24,Math.PI),bowMat);bowCurve.rotation.z=Math.PI/2;bowCurve.position.set(-.05,-.05,-.35);bowGroup.add(bowCurve);const bowString=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.76,5),mat(0xd8cfb8));bowString.position.set(-.05,-.05,-.35);bowGroup.add(bowString);const arrowMesh=new THREE.Group();bowGroup.add(arrowMesh);const arrowShaft=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.9,6),wood);arrowShaft.rotation.x=Math.PI/2;arrowShaft.position.z=-.42;arrowMesh.add(arrowShaft);const arrowHead=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,6),steel);arrowHead.rotation.x=-Math.PI/2;arrowHead.position.z=-.91;arrowMesh.add(arrowHead);
+weaponRoot.position.set(.36,-.35,-.78);weaponRoot.rotation.set(-.015,-.035,-.025);let recoil=0,pumpTime=0,weapon='shotgun',ammo=5,arrows=12,reloading=false,bowDraw=0;
+function updateWeapon(dt){recoil=Math.max(0,recoil-dt*3.2);pumpTime=Math.max(0,pumpTime-dt);weaponRoot.position.z=-.78+recoil*.18;weaponRoot.position.y=-.35-recoil*.04;weaponRoot.rotation.x=-.015-recoil*.1;pump.position.z=pumpTime>.13?-.39:-.55;flash.visible=recoil>.15;flashLight.intensity=recoil>.15?6:0;bowGroup.scale.setScalar(1+bowDraw*.12)}
+function updateWeaponUI(){document.getElementById('weaponName').textContent='ARME : '+(weapon==='shotgun'?'FUSIL À POMPE':'ARC');document.getElementById('ammo').textContent=weapon==='shotgun'?'FUSIL : '+ammo+' / 5':'FLÈCHES : '+arrows+' / 12';gunGroup.visible=weapon==='shotgun';bowGroup.visible=weapon==='bow'}
+function switchWeapon(){weapon=weapon==='shotgun'?'bow':'shotgun';updateWeaponUI()}
+
+// ---------- Zombies avec chair autour des os ----------
+const enemies=[];const detached=[];
+function makeLimb(parent,name,x,y,z,length,radius=.13){const limb=new THREE.Group();limb.position.set(x,y,z);parent.add(limb);const fleshMesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,length*.72,4,7),flesh);fleshMesh.scale.set(1.15,1,.85);limb.add(fleshMesh);const boneMesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*.38,radius*.42,length*.75,7),bone);limb.add(boneMesh);limb.userData.partName=name;limb.userData.enemy=parent.userData.enemyRef;return limb}
+function createZombie(x,z,id){const group=new THREE.Group();scene.add(group);const enemy={id,x,z,group,parts:[],detached:[],alive:true,fallen:false,speed:.32+Math.random()*.25,phase:Math.random()*6};group.userData.enemyRef=enemy;
+ function addPart(name,g,m,px,py,pz){const mesh=new THREE.Mesh(g,m);mesh.position.set(px,py,pz);mesh.userData.partName=name;mesh.userData.enemy=enemy;group.add(mesh);enemy.parts.push(mesh);return mesh}
+ addPart('torse',new THREE.CapsuleGeometry(.34,.55,5,8),flesh,0,1.65,0);addPart('bassin',new THREE.BoxGeometry(.52,.3,.3),flesh,0,1.12,0);addPart('tête',new THREE.SphereGeometry(.28,9,8),flesh,0,2.35,0);addPart('mâchoire',new THREE.BoxGeometry(.3,.13,.22),skinDark,0,2.17,.1);
+ for(const s of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,6,6),eyeMat);eye.position.set(s*.1,2.39,.23);group.add(eye);enemy.parts.push(eye);eye.userData.partName='œil';eye.userData.enemy=enemy}
+ enemy.parts.push(makeLimb(group,'bras',-.43,1.77,0,.52,.13),makeLimb(group,'bras',.43,1.77,0,.52,.13),makeLimb(group,'avant-bras',-.5,1.32,.02,.46,.105),makeLimb(group,'avant-bras',.5,1.32,.02,.46,.105),makeLimb(group,'cuisse',-.17,.78,0,.5,.15),makeLimb(group,'cuisse',.17,.78,0,.5,.15),makeLimb(group,'tibia',-.17,.28,0,.5,.11),makeLimb(group,'tibia',.17,.28,0,.5,.11));
+ group.position.set(x,0,z);enemies.push(enemy);return enemy}
+createZombie(-3,-8,1);createZombie(3,-12,2);createZombie(-5,-23,3);createZombie(5,-34,4);createZombie(0,-48,5);
+const raycaster=new THREE.Raycaster();const projectiles=[];
+function spawnProjectile(origin,direction,type){const mesh=new THREE.Mesh(type==='arrow'?new THREE.CylinderGeometry(.018,.018,.55,5):new THREE.SphereGeometry(.045,5,5),type==='arrow'?wood:mat(0xffdc8a,0xffa52c));if(type==='arrow')mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);mesh.position.copy(origin);scene.add(mesh);projectiles.push({mesh,position:origin.clone(),velocity:direction.clone().multiplyScalar(type==='arrow'?38:48),previous:origin.clone(),life:0,type})}
+function shoot(){startMusic();if(weapon==='bow'){if(arrows<=0)return;arrows--;updateWeaponUI();playSound(Math.random()<.5?'arrow1':'arrow2',.8);const o=camera.getWorldPosition(new THREE.Vector3()),d=camera.getWorldDirection(new THREE.Vector3());spawnProjectile(o,d,'arrow');recoil=.35;return}
+ if(reloading||ammo<=0)return;ammo--;updateWeaponUI();recoil=1;pumpTime=.3;playSound('shotgun',.9);const o=camera.getWorldPosition(new THREE.Vector3()),d=camera.getWorldDirection(new THREE.Vector3());for(let i=0;i<7;i++){const spread=d.clone();spread.x+=(Math.random()-.5)*.035;spread.y+=(Math.random()-.5)*.035;spread.z+=(Math.random()-.5)*.015;spawnProjectile(o,spread.normalize(),'pellet')}setTimeout(()=>playSound('western1',.08),0)}
+function reload(){if(weapon==='bow'){arrows=12;updateWeaponUI();playSound('arrow2',.35);return}if(reloading||ammo===5)return;reloading=true;document.getElementById('ammo').textContent='RECHARGEMENT...';playSound('western2',.25);setTimeout(()=>{ammo=5;reloading=false;updateWeaponUI()},1700)}
+function detachPart(part,direction){const enemy=part.userData.enemy;if(!enemy||part.userData.detached)return;part.userData.detached=true;part.updateWorldMatrix(true,false);const pos=new THREE.Vector3(),quat=new THREE.Quaternion();part.getWorldPosition(pos);part.getWorldQuaternion(quat);if(part.parent)part.parent.remove(part);scene.add(part);part.position.copy(pos);part.quaternion.copy(quat);const v=direction.clone().multiplyScalar(2.8);v.y+=2.5;detached.push({mesh:part,velocity:v,spin:new THREE.Vector3(Math.random()*4,Math.random()*4,Math.random()*4)});playSound(Math.random()<.5?'impact1':'impact2',.8);if(part.userData.partName==='tibia'||part.userData.partName==='cuisse'){enemy.fallen=true;enemy.speed=0;enemy.group.rotation.z=.65}if(['tête','torse','bassin'].includes(part.userData.partName)){enemy.alive=false}updateTargets()}
+function updateTargets(){document.getElementById('targets').textContent='ZOMBIES : '+enemies.filter(e=>e.alive).length}
+function updateProjectiles(dt){for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.previous.copy(p.position);p.velocity.y-=9.81*dt;p.position.addScaledVector(p.velocity,dt);p.mesh.position.copy(p.position);p.life+=dt;const seg=p.position.clone().sub(p.previous),dist=seg.length();if(dist>0){raycaster.set(p.previous,seg.normalize());raycaster.far=dist;const targets=[];for(const e of enemies)if(e.alive)for(const part of e.parts)if(!part.userData.detached)targets.push(part);const hit=raycaster.intersectObjects(targets,true)[0];if(hit){let obj=hit.object;while(obj.parent&&!obj.userData.partName)obj=obj.parent;if(obj.userData.partName)detachPart(obj,p.velocity.clone().normalize());else playSound('organic',.7);scene.remove(p.mesh);projectiles.splice(i,1);continue}}if(p.position.y<.05||p.life>5){scene.remove(p.mesh);projectiles.splice(i,1)}}}
+function updateDetached(dt){for(let i=detached.length-1;i>=0;i--){const p=detached[i];p.velocity.y-=9.81*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;if(p.mesh.position.y<.1){p.mesh.position.y=.1;p.velocity.y=Math.abs(p.velocity.y)*.12;p.velocity.x*=.55;p.velocity.z*=.55;p.spin.multiplyScalar(.5)}}}
+function updateEnemies(dt){for(const e of enemies){if(!e.alive||e.fallen)continue;e.phase+=dt*3;e.group.position.y=Math.abs(Math.sin(e.phase))*.025;if(Math.abs(e.z-player.z)<35){const dx=player.x-e.x,dz=player.z-e.z,dist=Math.hypot(dx,dz);if(dist>4){e.z+=dz/dist*e.speed*dt;e.x+=dx/dist*e.speed*.2*dt}}e.group.position.x=e.x;e.group.position.z=e.z}}
+
+// ---------- Commandes ----------
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'){e.preventDefault();shoot()}if(e.key.toLowerCase()==='r')reload();if(e.key==='1'&&weapon!=='shotgun')switchWeapon();if(e.key==='2'&&weapon!=='bow')switchWeapon()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.getElementById('shoot').addEventListener('click',e=>{e.preventDefault();shoot()});document.getElementById('reload').addEventListener('click',e=>{e.preventDefault();reload()});document.getElementById('switch').addEventListener('click',e=>{e.preventDefault();switchWeapon()});
+const joyEl=document.getElementById('joystick'),stick=document.getElementById('stick'),joy={x:0,y:0};let joyId=null;function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy),max=42;if(d>max){dx=dx/d*max;dy=dy/d*max}joy.x=dx/max;joy.y=dy/max;stick.style.left=`calc(50% + ${dx}px)`;stick.style.top=`calc(50% + ${dy}px)`}function joyReset(){joy.x=joy.y=0;joyId=null;stick.style.left='50%';stick.style.top='50%'}joyEl.addEventListener('pointerdown',e=>{e.preventDefault();startMusic();joyId=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});joyEl.addEventListener('pointerup',e=>{if(e.pointerId===joyId)joyReset()});joyEl.addEventListener('pointercancel',joyReset);
+let dragging=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(!dragging)return;player.angle-=(e.clientX-lastX)*.004;player.pitch=THREE.MathUtils.clamp(player.pitch-(e.clientY-lastY)*.004,-1.1,1.1);lastX=e.clientX;lastY=e.clientY});let touchX=null,touchY=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){touchX=e.touches[0].clientX;touchY=e.touches[0].clientY}},{passive:true});renderer.domElement.addEventListener('touchmove',e=>{if(touchX===null)return;const x=e.touches[0].clientX,y=e.touches[0].clientY;player.angle-=(x-touchX)*.004;player.pitch=THREE.MathUtils.clamp(player.pitch-(y-touchY)*.004,-1.1,1.1);touchX=x;touchY=y},{passive:true});renderer.domElement.addEventListener('touchend',()=>{touchX=touchY=null});
+
+// ---------- Voix ChatGPT via serveur privé ----------
+let voicePC=null,voiceMic=null,voiceDC=null;const voiceBtn=document.getElementById('voice'),voiceStatus=document.getElementById('voiceStatus');
+async function startVoice(){voiceBtn.disabled=true;voiceStatus.textContent='Connexion vocale…';try{voiceMic=await navigator.mediaDevices.getUserMedia({audio:true});voicePC=new RTCPeerConnection();const remoteAudio=new Audio();remoteAudio.autoplay=true;voicePC.ontrack=e=>{remoteAudio.srcObject=e.streams[0];remoteAudio.play().catch(()=>{})};voiceMic.getTracks().forEach(t=>voicePC.addTrack(t,voiceMic));voiceDC=voicePC.createDataChannel('oai-events');voiceDC.onopen=()=>voiceStatus.textContent='ChatGPT connecté — parle';voiceDC.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='error')voiceStatus.textContent='Erreur vocale';if(d.type==='session.closed')stopVoice()}catch{}};const offer=await voicePC.createOffer();await voicePC.setLocalDescription(offer);await new Promise(resolve=>{if(voicePC.iceGatheringState==='complete')resolve();else{const f=()=>{if(voicePC.iceGatheringState==='complete'){voicePC.removeEventListener('icegatheringstatechange',f);resolve()}};voicePC.addEventListener('icegatheringstatechange',f)}});const r=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/sdp'},body:voicePC.localDescription.sdp});if(!r.ok)throw new Error('Serveur vocal '+r.status);const sdp=await r.text();await voicePC.setRemoteDescription({type:'answer',sdp});voiceStatus.textContent='Connexion ChatGPT…';voiceBtn.textContent='■ COUPER LA VOIX';voiceBtn.disabled=false;voiceBtn.onclick=stopVoice}catch(err){console.error(err);voiceStatus.textContent='Voix indisponible : '+err.message;stopVoice()}}
+function stopVoice(){voiceMic?.getTracks().forEach(t=>t.stop());voicePC?.close();voiceMic=null;voicePC=null;voiceDC=null;voiceBtn.textContent='🎙 PARLER À CHATGPT';voiceBtn.disabled=false;voiceBtn.onclick=startVoice;voiceStatus.textContent='Voix déconnectée'}voiceBtn.addEventListener('click',startVoice);
+
+// ---------- Boucle ----------
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);let forward=-joy.y,strafe=joy.x;if(keys.z||keys.w||keys.arrowup)forward=1;if(keys.s||keys.arrowdown)forward=-1;if(keys.q||keys.a)strafe=-1;if(keys.d)strafe=1;let turn=0;if(keys.arrowleft)turn=1;if(keys.arrowright)turn=-1;player.angle+=turn*2*dt;const fx=Math.sin(player.angle),fz=-Math.cos(player.angle),rx=Math.cos(player.angle),rz=Math.sin(player.angle);player.x+=(fx*forward+rx*strafe)*player.speed*dt;player.z+=(fz*forward+rz*strafe)*player.speed*dt;player.x=THREE.MathUtils.clamp(player.x,-5.5,5.5);player.z=THREE.MathUtils.clamp(player.z,9.5,14);camera.position.set(player.x,1.7,player.z);camera.rotation.order='YXZ';camera.rotation.y=player.angle;camera.rotation.x=player.pitch;updateEnemies(dt);updateProjectiles(dt);updateDetached(dt);updateWeapon(dt);renderer.render(scene,camera)}
+function closeMessage(){document.getElementById('message').style.display='none'}window.closeMessage=closeMessage;updateWeaponUI();animate();addEventListener('resize',resize);
 </script>
 </body>
 </html>
+
